@@ -2,6 +2,7 @@
 
 #include <image.hpp>  // Unit under test
 
+#include <basicio.hpp>
 #include <error.hpp>  // Need to include this header for the Exiv2::Error exception
 
 #include <filesystem>
@@ -144,9 +145,23 @@ TEST(TheImageFactory, loadInstancesDifferentImageTypes) {
   EXPECT_EQ(ImageType::jp2, ImageFactory::getType(imagePath));
   EXPECT_NO_THROW(ImageFactory::open(imagePath, defaultImageCtorParams(false)));
 
-  imagePath = testData / "Реган.jp2";
+  imagePath = testData / u8"Реган.jp2";
   EXPECT_EQ(ImageType::jp2, ImageFactory::getType(imagePath));
   EXPECT_NO_THROW(ImageFactory::open(imagePath, defaultImageCtorParams(false)));
+
+  // Narrow paths are UTF-8 on every platform
+  const auto u8Path = imagePath.u8string();
+  const std::string narrowPath(u8Path.begin(), u8Path.end());
+  EXPECT_EQ(ImageType::jp2, ImageFactory::getType(narrowPath));
+  EXPECT_NO_THROW(ImageFactory::open(narrowPath, defaultImageCtorParams(false)));
+}
+
+TEST(TheImageFactory, fileIoPathsAreIndependent) {
+  FileIo a("a.jpg");
+  FileIo b("b.jpg");
+  const auto& pathA = a.path();
+  EXPECT_EQ("b.jpg", b.path());
+  EXPECT_EQ("a.jpg", pathA);
 }
 
 TEST(TheImageFactory, getsExpectedModesForJp2Images) {
