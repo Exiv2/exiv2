@@ -35,6 +35,7 @@ add_executable(
   test_LangAltValueRead.cpp
   test_makernote_int.cpp
   test_Photoshop.cpp
+  test_panasonicmn.cpp
   test_pngimage.cpp
   test_poc_files.cpp
   test_print_structure.cpp
