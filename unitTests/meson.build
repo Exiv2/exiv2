@@ -17,6 +17,7 @@ test_sources = files(
   'test_basicio.cpp',
   'test_bmpimage.cpp',
   'test_cr2header_int.cpp',
+  'test_devicesettings.cpp',
   'test_datasets.cpp',
   'test_decoded_values.cpp',
   'test_easyaccess.cpp',
