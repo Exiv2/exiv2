@@ -628,6 +628,9 @@ Installing and using ccache (and other similar utilities), is platform dependent
 
 ```bash
 $ sudo apt install --yes ccache
+
+# openSUSE
+$ sudo zypper --non-interactive install ccache
 ```
 
 To build with ccache, use the CMake option **-DBUILD\_WITH\_CCACHE=ON**
@@ -1129,6 +1132,10 @@ Update your system and install the build tools and dependencies (zlib, expat, gt
 ```bash
 $ sudo apt --yes update
 $ sudo apt install --yes build-essential ccache clang cmake git google-mock libbrotli-dev libcurl4-openssl-dev libexpat1-dev libgtest-dev libinih-dev libssh-dev libxml2-utils libz-dev python3 zlib1g-dev
+
+# openSUSE
+$ sudo zypper refresh
+$ sudo zypper --non-interactive install gcc gcc-c++ make ccache clang cmake git gmock libbrotli-devel libcurl-devel libexpat-devel libinih-devel libssh-devel libxml2-tools python3 zlib-devel
 ```
 
 For users of other platforms, the script <exiv2dir>/ci/install_dependencies.sh has code used to configure many platforms.  The code in that file is a useful guide to configuring your platform.
