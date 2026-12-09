@@ -1382,7 +1382,10 @@ bool parseLine(ModifyCmd& modifyCmd, const std::string& line, int num) {
       Exiv2::TypeId tmpType = Exiv2::TypeInfo::typeId(typeStr);
       if (tmpType != Exiv2::invalidTypeId) {
         valStart = line.find_first_not_of(delim, typeEnd + 1);
-        if (valStart == std::string::npos) {
+        // The value is optional for these types and defaults to an empty string
+        const bool optionalValue = tmpType == Exiv2::asciiString || tmpType == Exiv2::xmpText ||
+                                   tmpType == Exiv2::xmpAlt || tmpType == Exiv2::xmpBag || tmpType == Exiv2::xmpSeq;
+        if (valStart == std::string::npos && !optionalValue) {
           throw Exiv2::Error(Exiv2::ErrorCode::kerErrorMessage,
                              std::to_string(num) + ": " + _("Invalid command line") + " ");
         }
