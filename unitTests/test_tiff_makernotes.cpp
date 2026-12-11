@@ -47,7 +47,7 @@ class TiffMakerNote : public testing::TestWithParam<std::tuple<ByteOrder, bool>>
   }
   void decode(const byte* bytes, size_t size) {
     exif.clear();
-    ASSERT_EQ(order(), TiffParser::decode(exif, iptc, xmp, bytes, size, DecodeParams{500}));
+    ASSERT_EQ(order(), TiffParser::decode(exif, iptc, xmp, bytes, size, DecodeParams{RecursionLimit{500}}));
   }
   void SetUp() override {
     data.resize(makerNote + makerNoteSize);
@@ -134,7 +134,7 @@ TEST_P(TiffMakerNote, preservesExtentWhenReconstructionWouldExpandSharedValues) 
 TEST_P(TiffMakerNote, preservesEntireMakerNoteInOrf) {
   us2Data(data.data() + 2, 0x4f52, order());
   exif.clear();
-  ASSERT_EQ(order(), OrfParser::decode(exif, iptc, xmp, data.data(), data.size(), DecodeParams{500}));
+  ASSERT_EQ(order(), OrfParser::decode(exif, iptc, xmp, data.data(), data.size(), DecodeParams{RecursionLimit{500}}));
   auto expected = data;
   exif["Exif.Image.Orientation"] = uint16_t{8};
   us2Data(expected.data() + orientation, 8, order());
@@ -142,7 +142,7 @@ TEST_P(TiffMakerNote, preservesEntireMakerNoteInOrf) {
   ASSERT_EQ(wmNonIntrusive, OrfParser::encode(output, data.data(), data.size(), order(), exif, iptc, xmp));
   EXPECT_EQ(expected, data);
   exif.clear();
-  ASSERT_EQ(order(), OrfParser::decode(exif, iptc, xmp, data.data(), data.size(), DecodeParams{500}));
+  ASSERT_EQ(order(), OrfParser::decode(exif, iptc, xmp, data.data(), data.size(), DecodeParams{RecursionLimit{500}}));
   EXPECT_EQ(makerNoteSize, exif["Exif.Photo.MakerNote"].count());
   EXPECT_EQ("ABC12", exif[key("CameraID")].toString());
 }
