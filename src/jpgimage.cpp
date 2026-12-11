@@ -34,6 +34,7 @@ enum markers : byte {
   soi_ = 0xd8,   //!< SOI marker
   eoi_ = 0xd9,   //!< JPEG EOI marker
   rst1_ = 0xd0,  //!< JPEG Restart 0 Marker (from 0xD0 to 0xD7 there might be 8 of these markers)
+  tem_ = 0x01,   //!< JPEG TEM marker, also the start of the EXV header
 
   // Start of Frame markers, nondifferential Huffman-coding frames
   sof0_ = 0xc0,  //!< JPEG Start-Of-Frame marker
@@ -96,7 +97,8 @@ constexpr bool inRange2(int value, int lo1, int hi1, int lo2, int hi2) {
 /// @param m The marker at the start of a segment
 /// @return true if the segment has a length field/payload
 bool markerHasLength(byte m) {
-  bool markerWithoutLength = m >= rst1_ && m <= eoi_;
+  // ITU T.81 B.1.1.3: TEM, RSTn, SOI and EOI stand alone
+  bool markerWithoutLength = m == tem_ || (m >= rst1_ && m <= eoi_);
   return !markerWithoutLength;
 }
 
