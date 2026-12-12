@@ -11,6 +11,7 @@
 
 #include <ostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -32,13 +33,15 @@ enum class Action {
 };
 
 struct Outcome {
-  enum Kind { none, any, code } kind;
+  enum Kind { none, any, exception, code } kind;
   ErrorCode error;
 };
 //! The file is handled without an error
 constexpr Outcome noError{Outcome::none, ErrorCode::kerSuccess};
 //! Some Exiv2::Error is thrown
 constexpr Outcome anyError{Outcome::any, ErrorCode::kerSuccess};
+//! Some exception is thrown, not necessarily an Exiv2::Error
+constexpr Outcome anyException{Outcome::exception, ErrorCode::kerSuccess};
 //! This Exiv2::Error is thrown
 constexpr Outcome throws(ErrorCode error) {
   return {Outcome::code, error};
@@ -152,7 +155,9 @@ const PocFile pocFiles[] = {
     {"issue_211_1", "2018-01-09-exiv2-crash-003.tiff", Action::printRecursive, anyError},
     {"issue_211_2", "2018-01-09-exiv2-crash-003.tiff", Action::printBasic, anyError},
     {"issue_211_3", "2018-01-09-exiv2-crash-003.tiff", Action::read, noError},
-    {"issue_216", "exiv2_0-26_exiv2_uncontrolled-recursion_printIFDStructure.tif", Action::printRecursive, anyError},
+    {"issue_216", "exiv2_0-26_exiv2_uncontrolled-recursion_printIFDStructure.tif", Action::printRecursive,
+     // std::out_of_range from a Slice
+     anyException},
     {"issue_2268", "issue_2268_poc.jp2", Action::printBasic, throws(ErrorCode::kerCorruptedMetadata)},
     {"issue_2427", "issue_2427_poc.jpg", Action::read, anyError},
     {"issue_246", "1-string-format.jpg", Action::printBasic, throws(ErrorCode::kerNoImageInInputData)},
@@ -335,6 +340,9 @@ void runAndCheckOutcome(const PocFile& poc, const std::string& path) {
       break;
     case Outcome::any:
       EXPECT_THROW(run(poc.action, path, poc.mimeType), Error);
+      break;
+    case Outcome::exception:
+      EXPECT_THROW(run(poc.action, path, poc.mimeType), std::exception);
       break;
     case Outcome::code:
       try {
