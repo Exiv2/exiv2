@@ -65,6 +65,9 @@ jobs:
       - uses: jirutka/setup-alpine@v1
         with:
           arch: ${{matrix.arch}}
+          # The action no longer gets its default for this input. apk.static
+          # runs on the x86_64 runner whatever the target arch; edge needs apk 3.
+          apk-tools-url: 'https://gitlab.alpinelinux.org/api/v4/projects/5/packages/generic/v3.0.7/x86_64/apk.static#!sha256!c07bf5356eacc9dd7a8c56bc537f46702f007170287403299d52a04264e74b3c'
           branch: edge
           packages: >
             build-base cmake samurai brotli-dev curl-dev expat-dev inih-inireader-dev gtest-dev python3-dev zlib-dev
