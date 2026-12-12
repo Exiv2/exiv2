@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 
+#include "unittest_utils.hpp"
+
 using namespace Exiv2;
 
 namespace {
@@ -57,39 +59,6 @@ struct PocFile {
 std::ostream& operator<<(std::ostream& os, const PocFile& poc) {
   return os << poc.file;
 }
-
-//! Collects what the library logs, prefixed like LogMsg::defaultHandler does
-std::string logged;
-void collectLog(int level, const char* msg) {
-  switch (static_cast<LogMsg::Level>(level)) {
-    case LogMsg::warn:
-      logged += "Warning: ";
-      break;
-    case LogMsg::error:
-      logged += "Error: ";
-      break;
-    default:
-      break;
-  }
-  logged += msg;
-}
-
-//! Sends the library's log to collectLog() while it is in scope
-struct LogCapture {
-  LogMsg::Handler oldHandler = LogMsg::handler();
-  LogMsg::Level oldLevel = LogMsg::level();
-  LogCapture() {
-    logged.clear();
-    LogMsg::setHandler(collectLog);
-    LogMsg::setLevel(LogMsg::warn);
-  }
-  ~LogCapture() {
-    LogMsg::setHandler(oldHandler);
-    LogMsg::setLevel(oldLevel);
-  }
-  LogCapture(const LogCapture&) = delete;
-  LogCapture& operator=(const LogCapture&) = delete;
-};
 
 void run(Action action, const std::string& path, const char* mimeType = nullptr) {
   auto image = ImageFactory::open(path);
@@ -384,12 +353,10 @@ class MalformedFile : public ::testing::TestWithParam<PocFile> {};
 TEST_P(MalformedFile, isRejectedOrHandled) {
   const auto& poc = GetParam();
   const std::string path = std::string(TESTDATA_PATH "/") + poc.file;
-  {
-    LogCapture capture;
-    runAndCheckOutcome(poc, path);
-  }
+  LogCapture log;
+  runAndCheckOutcome(poc, path);
   if (poc.log) {
-    EXPECT_EQ(logged, poc.log);
+    EXPECT_EQ(log.text(), poc.log);
   }
 }
 
