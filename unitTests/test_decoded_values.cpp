@@ -66,7 +66,7 @@ std::regex grepRegex(const std::string& grep) {
 }
 
 //! One line per row, so that a mismatch shows as a diff
-std::string format(const std::string& key, const std::string& type, size_t count, const std::string& value) {
+std::string formatRow(const std::string& key, const std::string& type, size_t count, const std::string& value) {
   std::ostringstream os;
   os << key << " | " << type << " | " << count << " | " << value << "\n";
   return os.str();
@@ -92,7 +92,7 @@ std::string plainValue(const Metadatum& md) {
 std::string expected(const DecodedFile& f) {
   std::string s;
   for (const auto& row : f.rows)
-    s += format(std::string(row.key), std::string(row.type), row.count, std::string(row.value));
+    s += formatRow(std::string(row.key), std::string(row.type), row.count, std::string(row.value));
   return s;
 }
 
@@ -121,7 +121,7 @@ std::string decoded(const DecodedFile& f) {
     if (!selected(md) || (!f.showUnknown && md.tagName().starts_with("0x")))
       return;
     std::string type = md.typeName() ? md.typeName() : "";
-    s += format(md.key(), type, md.count(), f.print == Print::pv ? plainValue(md) : md.print(&exifData));
+    s += formatRow(md.key(), type, md.count(), f.print == Print::pv ? plainValue(md) : md.print(&exifData));
   };
   if (f.print != Print::px && f.print != Print::pi) {
     for (const auto& md : exifData)
