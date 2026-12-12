@@ -329,12 +329,28 @@ static bool typeValid(uint16_t type) {
   return type >= 1 && type <= 13;
 }
 
-static std::set<size_t> visits;  // #547
+namespace {
+// IFD offsets seen while printing one TIFF structure, to stop on loops (#547)
+thread_local std::set<size_t> visits;
+thread_local size_t ifdNesting = 0;
+
+//! Starts a new set of visited offsets for each outermost printIFDStructure() call
+struct IfdWalk {
+  IfdWalk() {
+    if (ifdNesting++ == 0)
+      visits.clear();
+  }
+  ~IfdWalk() {
+    --ifdNesting;
+  }
+  IfdWalk(const IfdWalk&) = delete;
+  IfdWalk& operator=(const IfdWalk&) = delete;
+};
+}  // namespace
 
 void Image::printIFDStructure(BasicIo& io, std::ostream& out, Exiv2::PrintStructureOption option, size_t start,
                               bool bSwap, char c, size_t depth) {
-  if (depth == 1)
-    visits.clear();
+  IfdWalk walk;
   bool bFirst = true;
 
   // buffer
