@@ -501,6 +501,101 @@ const std::vector<DecodedFile> decodedFiles = {
       {"Exif.Canon.ModelID", "Long", 1, "EOS 6D"},
       {"Exif.Canon.LensModel", "Ascii", 74, "EF35mm f/2 IS USM"}},
      ""},
+    {"issue_646",
+     "_DSC8437.exv",
+     Scope::all,
+     {"NikonAf"},
+     {},
+     {
+         {"Exif.NikonAf22.Version", "Undefined", 4, "1.01"},
+         {"Exif.NikonAf22.ContrastDetectAF", "Byte", 1, "On"},
+         {"Exif.NikonAf22.AFAreaMode", "Byte", 1, "1"},
+         {"Exif.NikonAf22.PhaseDetectAF", "Byte", 1, "Off"},
+         {"Exif.NikonAf22.PrimaryAFPoint", "Byte", 1, "0"},
+         {"Exif.NikonAf22.AFPointsUsed", "Byte", 7, "0 0 0 0 0 0 0"},
+         {"Exif.NikonAf22.AFImageWidth", "Short", 1, "8256"},
+         {"Exif.NikonAf22.AFImageHeight", "Short", 1, "5504"},
+         {"Exif.NikonAf22.AFAreaXPosition", "Short", 1, "3950"},
+         {"Exif.NikonAf22.AFAreaYPosition", "Short", 1, "2871"},
+         {"Exif.NikonAf22.AFAreaWidth", "Short", 1, "435"},
+         {"Exif.NikonAf22.AFAreaHeight", "Short", 1, "360"},
+         {"Exif.NikonAf22.ContrastDetectAFInFocus", "Byte", 1, "Yes"},
+     },
+     ""},
+    {"redmine_issue_1170",
+     "exiv2-bug1170.exv",
+     Scope::all,
+     {"lens/i"},
+     {},
+     {
+         {"Exif.CanonCs.LensType", "Short", 1,
+          "Sigma 35mm f/1.4 DG HSM *OR* Sigma 35mm f/1.5 FF High-Speed Prime | 017"},
+         {"Exif.CanonCs.Lens", "Short", 3, "35.0 mm"},
+         {"Exif.Canon.LensModel", "Ascii", 74, "35mm"},
+         {"Exif.CanonLe.LensSerialNumber", "Byte", 5, "0000000000"},
+         {"Exif.Photo.LensSpecification", "Rational", 4, "35mm"},
+         {"Exif.Photo.LensModel", "Ascii", 5, "35mm"},
+         {"Exif.Photo.LensSerialNumber", "Ascii", 11, "0000000000"},
+     },
+     ""},
+    // was the summary of "exiv2 -q file": its subject distance
+    {"issue_2352",
+     "issue_2352_poc.jpg",
+     Scope::all,
+     {},
+     {"Exif.Image.SubjectDistance"},
+     {
+         {"Exif.Image.SubjectDistance", "Float", 1, "-214748.50 m"},
+     },
+     nullptr},
+#ifdef EXV_HAVE_XMP_TOOLKIT
+    // These were the summary of "exiv2 file" for a fuzzed TIFF: the camera make,
+    // model and copyright it printed. The file also has broken XMP, which only
+    // the toolkit reports.
+    {"CVE_2017_14857",
+     "010_bad_free",
+     Scope::all,
+     {},
+     {"Exif.Image.Make", "Exif.Image.Model", "Exif.Image.Copyright"},
+     {
+         {"Exif.Image.Make", "Ascii", 9, "00000000"},
+         {"Exif.Image.Model", "Ascii", 13, "000000000000"},
+         {"Exif.Image.Copyright", "Ascii", 5, "00000"},
+     },
+     "Warning: Directory Image, entry 0x0111: Strip 0 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 1 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 2 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 3 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 4 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 5 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 6 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 7 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 8 is outside of the data area; ignored.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 9 is outside of the data area; ignored.\n"
+     "Error: Offset of directory Image, entry 0x0132 is out of bounds: Offset = 0x30003030; truncating the entry\n"
+     "Error: Directory Image, entry 0x8649 has invalid size 4294967295*1; skipping entry.\n"
+     "Error: Directory Image, entry 0x8769 Sub-IFD pointer 0 is out of bounds; ignoring it.\n"
+     "Error: XMP Toolkit error 201: Error in XMLValidator\n"
+     "Warning: Failed to decode XMP metadata.\n"},
+    {"CVE_2017_14858",
+     "007-heap-buffer-over",
+     Scope::all,
+     {},
+     {"Exif.Image.Make", "Exif.Image.Model", "Exif.Image.Copyright"},
+     {
+         // the make has an escape character in it
+         {"Exif.Image.Make", "Ascii", 6,
+          "000\x1B"
+          "0"},
+         {"Exif.Image.Model", "Ascii", 13, "0000000000000"},
+     },
+     "Error: Directory Image, entry 0x0100 has invalid size 262145*2; skipping entry.\n"
+     "Warning: Directory Image, entry 0x0111: Strip 17 is outside of the data area; ignored.\n"
+     "Error: Directory Photo with 8224 entries considered invalid; not read.\n"
+     "Warning: Removing 913 characters from the beginning of the XMP packet\n"
+     "Error: XMP Toolkit error 201: Error in XMLValidator\n"
+     "Warning: Failed to decode XMP metadata.\n"},
+#endif
 };
 
 class DecodedValues : public ::testing::TestWithParam<DecodedFile> {};
