@@ -12,30 +12,13 @@ if bSkip:
 class issue_1503_jxl_bmff(metaclass=system_tests.CaseMeta):
     url = "https://github.com/Exiv2/exiv2/issue/1503"
     filename = "$data_path/Reagan.jxl"
-    commands = [
-        "$exiv2  -pS       $filename",
-        "$exiv2  -g Date/i $filename",
-        "$exiv2            $filename",
-    ]
+    # -pS and -g are checked by unitTests/test_print_structure.cpp and
+    # test_decoded_values.cpp
+    commands = ["$exiv2 $filename"]
     retval = [0] * len(commands)
     stderr = [""] * len(commands)
     stdin = [""] * len(commands)
     stdout = [
-        """Exiv2::BmffImage::boxHandler: JXL         0->12 
-Exiv2::BmffImage::boxHandler: ftyp       12->20 brand: jxl 
-Exiv2::BmffImage::boxHandler: Exif       32->5722 
-Exiv2::BmffImage::boxHandler: xml      5754->5306 
-Exiv2::BmffImage::boxHandler: jbrd    11060->1707 
-Exiv2::BmffImage::boxHandler: jxlc    12767->20125 
-""",
-        """Exif.Image.DateTime                          Ascii      20  2016:09:13 11:58:16
-Exif.Photo.DateTimeOriginal                  Ascii      20  2004:06:21 23:37:53
-Exif.Photo.DateTimeDigitized                 Ascii      20  2004:06:21 23:37:53
-Xmp.xmp.ModifyDate                           XmpText    25  2016-09-13T11:58:16+01:00
-Xmp.xmp.CreateDate                           XmpText    25  2004-06-21T23:37:53+01:00
-Xmp.xmp.MetadataDate                         XmpText    25  2016-09-13T11:58:16+01:00
-Xmp.photoshop.DateCreated                    XmpText    10  2004-06-21
-""",
         """File name       : $filename
 File size       : 32892 Bytes
 MIME type       : image/jxl
