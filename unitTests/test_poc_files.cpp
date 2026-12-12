@@ -49,6 +49,8 @@ struct PocFile {
   const char* file;  //!< file in test/data
   Action action;
   Outcome outcome;
+  const char* mimeType = nullptr;  //!< if set, what the file must be detected as
+  const char* log = nullptr;       //!< if set, the warnings and errors the library must log
 };
 
 // Lets gtest print the parameter in failure messages
@@ -56,8 +58,44 @@ std::ostream& operator<<(std::ostream& os, const PocFile& poc) {
   return os << poc.file;
 }
 
-void run(Action action, const std::string& path) {
+//! Collects what the library logs, prefixed like LogMsg::defaultHandler does
+std::string logged;
+void collectLog(int level, const char* msg) {
+  switch (static_cast<LogMsg::Level>(level)) {
+    case LogMsg::warn:
+      logged += "Warning: ";
+      break;
+    case LogMsg::error:
+      logged += "Error: ";
+      break;
+    default:
+      break;
+  }
+  logged += msg;
+}
+
+//! Sends the library's log to collectLog() while it is in scope
+struct LogCapture {
+  LogMsg::Handler oldHandler = LogMsg::handler();
+  LogMsg::Level oldLevel = LogMsg::level();
+  LogCapture() {
+    logged.clear();
+    LogMsg::setHandler(collectLog);
+    LogMsg::setLevel(LogMsg::warn);
+  }
+  ~LogCapture() {
+    LogMsg::setHandler(oldHandler);
+    LogMsg::setLevel(oldLevel);
+  }
+  LogCapture(const LogCapture&) = delete;
+  LogCapture& operator=(const LogCapture&) = delete;
+};
+
+void run(Action action, const std::string& path, const char* mimeType = nullptr) {
   auto image = ImageFactory::open(path);
+  if (mimeType) {
+    EXPECT_EQ(image->mimeType(), mimeType);
+  }
   std::ostringstream os;
   switch (action) {
     case Action::printBasic:
@@ -201,10 +239,76 @@ const PocFile pocFiles[] = {
     {"issue_1920", "issue_1920_poc.tiff", Action::printAll, noError},
     {"issue_2320", "issue_2320_poc.jpg", Action::printAll, noError},
     {"issue_2385", "issue_2385_poc.tiff", Action::printAll, noError},
+    // the exiv2 summary of these printed nothing but the library's warnings
+    {"CVE_2017_11336", "POC2", Action::read, noError, "image/tiff",
+     "Error: Directory Image, entry 0x0000 has invalid size 4294967295*8; skipping entry.\n"
+     "Error: Directory Image, entry 0x0000 has invalid size 1229524224*4; skipping entry.\n"
+     "Error: Directory Image, entry 0x0000 has invalid size 1229520896*8; skipping entry.\n"},
+    {"CVE_2017_11337", "POC3", Action::read, noError, "image/tiff",
+     "Error: Directory Image, entry 0x0144 has invalid size 4294967295*8; skipping entry.\n"},
+    {"CVE_2017_11338", "POC4", Action::read, noError, "image/x-panasonic-rw2",
+     "Warning: Directory PanasonicRaw has an unexpected next pointer; ignored.\n"
+     "Error: Directory PanasonicRaw, entry 0x002e has invalid size 4294967295*1; skipping entry.\n"},
+    {"CVE_2017_11339", "POC5", Action::read, noError, "image/x-olympus-orf",
+     "Error: Directory Image, entry 0xcf45 has invalid size 4294967292*4; skipping entry.\n"
+     "Error: Directory Image, entry 0x8000 has invalid size 6401*4; skipping entry.\n"},
+    {"CVE_2017_11340", "POC6", Action::read, noError, "image/x-olympus-orf",
+     "Error: Directory Image, entry 0x0000 has invalid size 4294967295*1; skipping entry.\n"
+     "Error: Directory Image, entry 0x0000 has invalid size 589568*1; skipping entry.\n"
+     "Error: Directory Image, entry 0x0111 has invalid size 524319*1; skipping entry.\n"},
+    {"CVE_2017_11553", "POC7", Action::read, noError, "image/tiff",
+     "Error: Directory Image, entry 0x0000 has invalid size 1229520896*8; skipping entry.\n"
+     "Error: Directory Image, entry 0x0000 has invalid size 1447624704*8; skipping entry.\n"
+     "Error: Directory Image, entry 0x0111 has invalid size 4294967295*2; skipping entry.\n"
+     "Warning: Directory Image, entry 0x0111: Size or data offset value not set, ignoring them.\n"},
+    {"CVE_2017_11592", "POC9", Action::read, noError, "image/tiff",
+     "Error: Directory Image, entry 0x02bc has invalid size 2926*2; skipping entry.\n"
+     "Error: Directory Thumbnail: Next pointer is out of bounds; ignored.\n"
+     "Error: Directory Thumbnail, entry 0x02bc has invalid size 4294967295*2; skipping entry.\n"},
+    {"CVE_2017_12955", "POC11", Action::read, noError, "image/pgf",
+     "Error: Directory Image: Next pointer is out of bounds; ignored.\n"
+     "Error: Directory Image, entry 0x0000 has invalid size 3402235904*1; skipping entry.\n"
+     "Error: Directory Image, entry 0x014a has invalid size 4294967295*1; skipping entry.\n"
+     "Warning: Directory Image, entry 0x014a doesn't look like a sub-IFD.\n"
+     "Warning: Directory Image, entry 0x4720 has unknown Exif (TIFF) type 60362; setting type size 1.\n"
+     "Error: Directory Image, entry 0x4720 has invalid size 1330792777*1; skipping entry.\n"
+     "Warning: Directory Image, entry 0x0001 has unknown Exif (TIFF) type 0; setting type size 1.\n"
+     "Error: Directory Image, entry 0x0001 has invalid size 3401632458*1; skipping entry.\n"},
+    {"CVE_2017_12956", "POC12", Action::read, noError, "image/x-olympus-orf",
+     "Error: Offset of directory Image, entry 0x0111 is out of bounds: Offset = 0x00001b15; truncating the entry\n"
+     "Warning: Directory Image, entry 0x0111: Size and data offset entries have different number of components, "
+     "ignoring them.\n"
+     "Error: Directory Image, entry 0x010f has invalid size 2147483647*2; skipping entry.\n"},
+    {"CVE_2017_12957", "POC13", Action::read, noError, "image/x-olympus-orf",
+     "Error: Directory Image, entry 0x0000 has invalid size 65536*1; skipping entry.\n"
+     "Error: Directory Image, entry 0x0117 has invalid size 65536*1; skipping entry.\n"
+     "Error: Directory Image, entry 0x0004 has invalid size 4294967289*2; skipping entry.\n"
+     "Error: Directory Image, entry 0x0100 has invalid size 65536*1; skipping entry.\n"},
+    {"CVE_2017_14861", "009-stack-over", Action::read, noError, "image/tiff",
+     "Error: Directory Image: Next pointer is out of bounds; ignored.\n"
+     "Error: Directory Image, entry 0x00fe has invalid size 44289*4; skipping entry.\n"
+     "Error: Directory Image, entry 0x0100 has invalid size 1935897193*2; skipping entry.\n"
+     "Warning: Directory Image, entry 0x303e has unknown Exif (TIFF) type 12320; setting type size 1.\n"
+     "Error: Offset of directory Image, entry 0x0116 is out of bounds: Offset = 0x0011302a; truncating the entry\n"
+     "Warning: Directory Image, entry 0x0111: Strip 0 is outside of the data area; ignored.\n"},
+    {"CVE_2017_14863", "01-Null-exiv2-poc", Action::read, noError, "image/tiff",
+     "Warning: Directory Image, entry 0x0144: Strip 0 is outside of the data area; ignored.\n"
+     "Error: Directory Image, entry 0x87b1 has invalid size 4294967295*1; skipping entry.\n"},
+    {"issue_867", "issue_867_poc.psd", Action::read, noError, "image/x-photoshop",
+     "Warning: Failed to decode IPTC metadata.\n"},
+    {"issue_ghsa_9mxq_4j5g_5wrp", "issue_ghsa_9mxq_4j5g_5wrp.crw", Action::read, noError, "image/x-canon-crw", ""},
 #ifdef EXV_HAVE_XMP_TOOLKIT
     // without the toolkit XMP is not decoded, so nothing throws
     {"issue_3519", "issue_3519_poc.xmp", Action::read, throws(ErrorCode::kerCorruptedMetadata)},
     {"issue_9368", "issue_9368_coverage.exv", Action::read, throws(ErrorCode::kerInvalidXmpText)},
+    {"issue_1819", "issue_1819_poc.exv", Action::read, noError, "application/rdf+xml", nullptr},
+    {"issue_1954", "issue_1954_poc.xmp", Action::read, noError, "application/rdf+xml", nullptr},
+    {"issue_851", "issue_851_poc.xmp", Action::read, noError, "application/rdf+xml",
+     "Error: XMP Toolkit error 201: Error in XMLValidator\n"
+     "Warning: Failed to decode XMP metadata.\n"},
+    {"issue_ghsa_v5g7_46xf_h728", "issue_ghsa_v5g7_46xf_h728_poc.exv", Action::read, noError, "application/rdf+xml",
+     "Error: XMP Toolkit error 201: Error in XMLValidator\n"
+     "Warning: Failed to decode XMP metadata.\n"},
 #endif
 #if defined(EXV_ENABLE_BMFF) && defined(EXV_HAVE_BROTLI)
     // a BMFF file with a Brotli-compressed brob box
@@ -238,6 +342,9 @@ const PocFile pocFiles[] = {
     {"issue_1793", "issue_1793_poc.heic", Action::read, throws(ErrorCode::kerCorruptedMetadata)},
 #endif
 #ifdef EXV_ENABLE_VIDEO
+    {"issue_2366", "issue_2366_poc.mp4", Action::read, noError, "video/quicktime", ""},
+    {"issue_2377", "issue_2377_poc.mp4", Action::read, noError, "video/quicktime", ""},
+    {"issue_2393", "issue_2393_poc.mp4", Action::read, noError, "video/quicktime", ""},
     {"issue_2340", "issue_2340_poc.mp4", Action::printAll, throws(ErrorCode::kerCorruptedMetadata)},
     {"issue_2345", "issue_2345_poc.mp4", Action::printAll, throws(ErrorCode::kerCorruptedMetadata)},
     {"issue_2376", "issue_2376_poc.mp4", Action::read, throws(ErrorCode::kerCorruptedMetadata)},
@@ -251,27 +358,38 @@ const PocFile pocFiles[] = {
 #endif
 };
 
+//! Runs the file and checks it fails, or not, as expected
+void runAndCheckOutcome(const PocFile& poc, const std::string& path) {
+  switch (poc.outcome.kind) {
+    case Outcome::none:
+      EXPECT_NO_THROW(run(poc.action, path, poc.mimeType));
+      break;
+    case Outcome::any:
+      EXPECT_THROW(run(poc.action, path, poc.mimeType), Error);
+      break;
+    case Outcome::code:
+      try {
+        run(poc.action, path, poc.mimeType);
+        FAIL() << "no exception thrown";
+      } catch (const Error& e) {
+        EXPECT_EQ(e.code(), poc.outcome.error) << e.what();
+      }
+      break;
+  }
+}
+
 class MalformedFile : public ::testing::TestWithParam<PocFile> {};
 }  // namespace
 
 TEST_P(MalformedFile, isRejectedOrHandled) {
   const auto& poc = GetParam();
   const std::string path = std::string(TESTDATA_PATH "/") + poc.file;
-  switch (poc.outcome.kind) {
-    case Outcome::none:
-      EXPECT_NO_THROW(run(poc.action, path));
-      break;
-    case Outcome::any:
-      EXPECT_THROW(run(poc.action, path), Error);
-      break;
-    case Outcome::code:
-      try {
-        run(poc.action, path);
-        FAIL() << "no exception thrown";
-      } catch (const Error& e) {
-        EXPECT_EQ(e.code(), poc.outcome.error) << e.what();
-      }
-      break;
+  {
+    LogCapture capture;
+    runAndCheckOutcome(poc, path);
+  }
+  if (poc.log) {
+    EXPECT_EQ(logged, poc.log);
   }
 }
 
