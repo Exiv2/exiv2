@@ -45,7 +45,10 @@ jobs:
 
   Alpine:
     name: 'Alpine Edge - GCC, BuildType:${{matrix.build_type}}, SHARED:${{matrix.shared_libraries}} ARCH:${{matrix.arch}}'
-    runs-on: ubuntu-latest
+    # setup-alpine runs its script with `sudo -E`, which the sudo-rs of the
+    # ubuntu-26.04 image ignores, so none of the action's inputs reach it
+    # (jirutka/setup-alpine#39).
+    runs-on: ubuntu-24.04
 
     strategy:
       fail-fast: false
@@ -65,6 +68,9 @@ jobs:
       - uses: jirutka/setup-alpine@v1
         with:
           arch: ${{matrix.arch}}
+          # apk.static runs on the x86_64 runner whatever the target arch;
+          # edge needs apk 3.
+          apk-tools-url: 'https://gitlab.alpinelinux.org/api/v4/projects/5/packages/generic/v3.0.7/x86_64/apk.static#!sha256!c07bf5356eacc9dd7a8c56bc537f46702f007170287403299d52a04264e74b3c'
           branch: edge
           packages: >
             build-base cmake samurai brotli-dev curl-dev expat-dev inih-inireader-dev gtest-dev python3-dev py3-pytest zlib-dev
