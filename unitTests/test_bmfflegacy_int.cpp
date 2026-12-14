@@ -284,6 +284,41 @@ TEST(BmffLegacy, readsCanonMetadataAndPrefixedPreviews) {
   }
 }
 
+// Version 1 stores HDR thumbnail fields at different offsets. Unknown versions are opaque.
+TEST(BmffLegacy, readsHdrThumbnailAndSkipsUnknownPreviewVersions) {
+  auto bytes = file("crx ");
+  auto metadata = canonUuid;
+  append(metadata, box("THMB", {2, 0, 0, 0}));
+  append(metadata, box("PRVW", {2, 0, 0, 0}));
+  append(metadata, box("THMB", {1, 0, 0, 0, 0, 0, 0, 30, 0, 20, 0, 0, 0, 0, 0, 4, 1, 2, 3, 4}));
+  append(bytes, box("uuid", metadata));
+  auto image = legacy(bytes);
+  ASSERT_NO_THROW(image->readMetadata());
+  ASSERT_EQ(image->nativePreviews().size(), 1u);
+  const auto& thumbnail = image->nativePreviews().front();
+  EXPECT_EQ(thumbnail.position_, bytes.size() - 4);
+  EXPECT_EQ(thumbnail.size_, 4u);
+  EXPECT_EQ(thumbnail.width_, 30u);
+  EXPECT_EQ(thumbnail.height_, 20u);
+  EXPECT_EQ(thumbnail.mimeType_, "application/octet-stream");
+}
+
+// Preserve the first profile byte for both the four-byte and legacy three-byte colr headers.
+TEST(BmffLegacy, distinguishesColourProfileHeaders) {
+  Bytes profile(128);
+  profile[3] = 128;
+  profile.back() = 42;
+  for (auto header : {Bytes{'r', 'I', 'C', 'C'}, Bytes{2, 0, 0}}) {
+    auto bytes = file();
+    append(header, profile);
+    append(bytes, box("colr", header));
+    auto image = legacy(bytes);
+    ASSERT_NO_THROW(image->readMetadata());
+    ASSERT_EQ(image->iccProfile().size(), profile.size());
+    EXPECT_EQ(std::memcmp(image->iccProfile().c_data(), profile.data(), profile.size()), 0);
+  }
+}
+
 // Last XML and ICC boxes retain legacy precedence without accumulating structured XMP.
 TEST(BmffLegacy, retainsDuplicateMetadataAndProfilePrecedence) {
   auto bytes = box("JXL ", {13, 10, 135, 10});

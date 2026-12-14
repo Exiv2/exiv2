@@ -659,6 +659,43 @@ TEST(BmffModel, rejectsDeferredBrandsAndCompressedPrimaryXmp) {
   EXPECT_THROW(enforceHeifWriteSupport(document), Error);
 }
 
+// Extended ftyp probes must honor the caller's position and keep AVIF on the read-only path.
+TEST(HeifImage, probesExtendedBrandsAtNonzeroOffsets) {
+  Options opt;
+  opt.extended = true;
+  opt.brand = bmffType("mif1");
+  auto bytes = fixture(opt);
+  bytes.insert(bytes.begin(), 3, 0);
+  MemIo input(bytes.data(), bytes.size());
+  ASSERT_EQ(input.seek(3, BasicIo::beg), 0);
+  EXPECT_TRUE(ImageFactory::checkType(ImageType::heif, input, false));
+  EXPECT_EQ(input.tell(), 3u);
+  EXPECT_TRUE(ImageFactory::checkType(ImageType::heif, input, true));
+  EXPECT_EQ(input.tell(), position(bytes, "meta"));
+
+  for (const auto brand : {bmffType("avif"), bmffType("avis")}) {
+    auto mixed = fixture(opt);
+    patch(mixed, position(mixed, "meta") - 4, brand, 4);
+    MemIo io(mixed.data(), mixed.size());
+    EXPECT_FALSE(ImageFactory::checkType(ImageType::heif, io, true));
+    EXPECT_EQ(io.tell(), 0u);
+    EXPECT_THROW(enforceHeifWriteSupport(parse(mixed)), Error);
+  }
+  MemIo truncated(bytes.data() + 3, 15);
+  EXPECT_FALSE(ImageFactory::checkType(ImageType::heif, truncated, true));
+}
+
+// Enforce the caller's allocation ceiling before reading an item.
+TEST(BmffModel, boundsMetadataReadsAtExactSize) {
+  const auto bytes = fixture();
+  const auto document = parse(bytes);
+  const auto& item = document.meta.items.at(2);
+  MemIo input(bytes.data(), bytes.size());
+  EXPECT_THROW(readHeifItem(input, item, 3), Error);
+  EXPECT_EQ(input.tell(), 0u);
+  EXPECT_EQ(readHeifItem(input, item, 4), (Bytes{'e', 'x', 'i', 'f'}));
+}
+
 // Reject every incomplete prefix of an otherwise valid container.
 TEST(BmffModel, rejectsEveryTruncatedPrefix) {
   const auto complete = fixture();
@@ -1046,6 +1083,29 @@ TEST(BmffModel, acceptsSelfContainedDataReferenceAndRejectsExternalReferences) {
   bytes = fixture(opt);
   patch(bytes, position(bytes, "dref") + 12, 2, 4);
   rejects(bytes);
+}
+
+// A local URL may encode an empty location, but it cannot point to another file.
+TEST(BmffItems, validatesExplicitDataReferenceLocations) {
+  for (const std::string_view location : {"", "other.heic"}) {
+    auto url = full(0, 1);
+    url.insert(url.end(), location.begin(), location.end());
+    url.push_back(0);
+    auto references = full();
+    integer(references, 1, 4);
+    append(references, box(bmffType("url "), url));
+    Options opt;
+    opt.extraMeta = box(bmffType("dinf"), box(bmffType("dref"), references));
+    auto bytes = fixture(opt);
+    if (location.empty()) {
+      EXPECT_NO_THROW(parseItems(bytes));
+      EXPECT_NO_THROW(enforceHeifWriteSupport(parse(bytes)));
+    } else {
+      EXPECT_THROW(parseItems(bytes), Error);
+    }
+    patch(bytes, position(bytes, "url ") + 11, 0, 1);
+    EXPECT_THROW(parseItems(bytes), Error);
+  }
 }
 
 // Honor the explicit item budget while retaining the HEIF adapter's aggregate box-count ceiling.
@@ -1437,10 +1497,27 @@ TEST(BmffRewrite, reusesAvailableIdWhenLargestIdIsOccupied) {
   opt.associationVersion = 1;
   HeifMetadataUpdate update;
   update.exif = Bytes{'n', 'e', 'w'};
+  update.xmp = Bytes{'x', 'm', 'p'};
   const auto bytes = rewritten(fixture(opt), update);
   const auto output = parse(bytes);
   EXPECT_EQ(output.meta.primaryItem, std::numeric_limits<uint32_t>::max());
+  EXPECT_EQ(output.metadataItems(bmffType("mime")), (std::vector<uint32_t>{2}));
   EXPECT_EQ(output.metadataItems(bmffType("Exif")), (std::vector<uint32_t>{1}));
+}
+
+// Deleting the only associated item must leave an empty ipma without changing property slots.
+TEST(BmffRewrite, removesLastPropertyAssociationWithExif) {
+  auto bytes = fixture();
+  patch(bytes, position(bytes, "ipma") + 16, 2, 2);
+  HeifMetadataUpdate update;
+  update.exif = Bytes{};
+  const auto result = rewritten(bytes, update);
+  const auto document = parse(result);
+  EXPECT_FALSE(document.meta.items.contains(2));
+  EXPECT_TRUE(document.meta.associations.empty());
+  EXPECT_EQ(document.meta.properties.size(), 2u);
+  EXPECT_EQ(payload(result, document.meta.items.at(1)), (Bytes{'A', 'B', 'C', 'D'}));
+  EXPECT_EQ(payload(result, document.meta.items.at(3)), (Bytes{'x', 'm', 'p'}));
 }
 
 // Preserve property index positions while removing padding payload bytes.
