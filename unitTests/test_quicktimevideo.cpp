@@ -137,11 +137,20 @@ Blob pictureMovie(const Blob& data) {
 // Signed SHORT scalars require one two-byte component, with proper negative values.
 TEST(QuickTimeNikon, SignedShortScalars) {
   for (const int value : {-32768, -1, 0, 1, 32767}) {
+    SCOPED_TRACE(value);
     Blob data;
     number(data, static_cast<uint16_t>(value), 2);
     NikonErrors errors;
-    const auto image = read(movie(padded(record(0x0200000b, 8, 1, data), 1)));
+    auto records = record(0x0200000b, 8, 1, data);
+    const auto scalar = movie(padded(records, 1));
+    EXPECT_EQ(std::to_string(value), field(*read(scalar), "WhiteBalanceFineTune"));
+
+    // The signed value in #3166 must leave the following model record intact.
+    append(records, modelRecord("sentinel"));
+    const auto bytes = movie(records);
+    const auto image = read(bytes);
     EXPECT_EQ(std::to_string(value), field(*image, "WhiteBalanceFineTune"));
+    EXPECT_EQ("sentinel", field(*image, "Model"));
     EXPECT_TRUE(errors.text().empty()) << errors.text();
   }
 }
@@ -214,6 +223,33 @@ TEST(QuickTimeNikon, RejectsMalformedRecords) {
   }
 }
 
+// A timecode track's self-contained URL must be skipped without losing the following atom (#3426).
+TEST(QuickTimeNikon, SkipsTimecodeUrl) {
+  Blob handler(8);
+  append(handler, {'t', 'm', 'c', 'd'});
+  append(handler, Blob(12));
+  const std::string name = "TimeCodeHandler";
+  handler.insert(handler.end(), name.begin(), name.end());
+  handler.push_back(0);
+
+  Blob references(4);
+  number(references, 1, 4);
+  append(references, atom("url ", {0, 0, 0, 1}));
+  auto media = atom("hdlr", handler);
+  append(media, atom("minf", atom("dinf", atom("dref", references))));
+  auto children = atom("trak", atom("mdia", media));
+  append(children, atom("udta", atom("NCDT", atom("NCTG", modelRecord("after-timecode")))));
+  auto bytes = atom("ftyp", {'m', 'p', '4', '2', 0, 0, 0, 1, 'm', 'p', '4', '2'});
+  append(bytes, atom("moov", children));
+
+  NikonErrors errors;
+  const auto image = read(bytes);
+  EXPECT_EQ("after-timecode", field(*image, "Model"));
+  EXPECT_EQ("<absent>", field(*image, "URL"));
+  EXPECT_EQ(image->xmpData().end(), image->xmpData().findKey(XmpKey("Xmp.audio.URL")));
+  EXPECT_TRUE(errors.text().empty()) << errors.text();
+}
+
 // A sibling atom cannot be mistaken for further NCTG records or overwrite a good result.
 TEST(QuickTimeNikon, DoesNotReadSiblingAtom) {
   const auto sibling = atom("NCTH", padded(modelRecord("foreign-canary"), 1));
@@ -247,11 +283,25 @@ TEST(QuickTimeNikon, LegacyPictureControl) {
 // Both reported modern versions place text after the extra four-byte prefix.
 TEST(QuickTimeNikon, ModernPictureControlText) {
   for (const auto version : {"0302", "0310"}) {
-    const auto image = read(pictureMovie(picture(version)));
+    SCOPED_TRACE(version);
+    NikonErrors errors;
+    const auto bytes = pictureMovie(picture(version));
+    const auto image = read(bytes);
     EXPECT_EQ(version, field(*image, "PictureControlVersion"));
     EXPECT_EQ("N-LOG", field(*image, "PictureControlName"));
     EXPECT_EQ("BASE", field(*image, "PictureControlBase"));
     EXPECT_EQ("Full Control", field(*image, "PictureControlAdjust"));
+    EXPECT_EQ("<absent>", field(*image, "Sharpness"));
+
+    // Also check the N-LOG regression fixture with no padding records after the packet.
+    const auto data = picture(version, "N-LOG", "N-LOG");
+    const auto unpadded = movie(record(0x02000023, 7, static_cast<uint16_t>(data.size()), data));
+    const auto last = read(unpadded);
+    EXPECT_EQ(version, field(*last, "PictureControlVersion"));
+    EXPECT_EQ("N-LOG", field(*last, "PictureControlName"));
+    EXPECT_EQ("N-LOG", field(*last, "PictureControlBase"));
+    EXPECT_EQ("<absent>", field(*last, "Sharpness"));
+    EXPECT_TRUE(errors.text().empty()) << errors.text();
   }
 }
 
