@@ -132,10 +132,9 @@ const PocFile pocFiles[] = {
     {"CVE_2017_1000127", "heap-oob-write.tiff", Action::read, noError},
     {"CVE_2017_11591", "POC8", Action::read, noError},
     {"CVE_2017_11683", "POC", Action::read, noError},
-    {"CVE_2017_14859", "005-invalid-mem", Action::read,
-     throws(is64bit ? ErrorCode::kerFailedToReadImageData : ErrorCode::kerCorruptedMetadata)},
-    {"CVE_2017_14864", "02-Invalid-mem-def", Action::read,
-     throws(is64bit ? ErrorCode::kerFailedToReadImageData : ErrorCode::kerCorruptedMetadata)},
+    // Both truncated JPEG segments are rejected before TIFF decoding on all architectures.
+    {"CVE_2017_14859", "005-invalid-mem", Action::read, throws(ErrorCode::kerFailedToReadImageData)},
+    {"CVE_2017_14864", "02-Invalid-mem-def", Action::read, throws(ErrorCode::kerFailedToReadImageData)},
     {"CVE_2017_14865", "004-heap-buffer-over", Action::read, noError},
     {"CVE_2017_14866", "006-heap-buffer-over", Action::read, noError},
     {"CVE_2017_17724_1", "2018-01-09-exiv2-crash-002.tiff", Action::printRecursive, anyError},
