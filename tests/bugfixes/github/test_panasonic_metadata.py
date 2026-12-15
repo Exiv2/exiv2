@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 
-from system_tests import CaseMeta, CopyFiles, path
+from system_tests import CaseMeta, CopyTmpFiles, path
 
 
-@CopyFiles("$data_path/PanasonicDMC-ZS7.exv")
+@CopyTmpFiles("$data_path/PanasonicDMC-ZS7.exv")
 class PanasonicMetadataInterpretation(metaclass=CaseMeta):
     """Keep real Panasonic parent blocks readable through metadata growth."""
 
-    filename = path("$data_path/PanasonicDMC-ZS7_copy.exv")
+    filename = path("$tmp_path/PanasonicDMC-ZS7.exv")
     commands = [
         "$exiv2 -Pt -K Exif.Panasonic.FaceDetInfo -K Exif.Panasonic.FaceRecInfo $filename",
         # Add newer scalar values using their original encoded TIFF types.
