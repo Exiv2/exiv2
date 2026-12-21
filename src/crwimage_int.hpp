@@ -110,14 +110,13 @@ class CiffComponent {
   /*!
     @brief Read a component from a data buffer
 
-    @param pData     Pointer to the data buffer.
-    @param size      Number of bytes in the data buffer.
-    @param start     Component starts at \em pData + \em start.
+    @param data      Containing directory.
+    @param start     Offset of the component within the directory.
     @param byteOrder Applicable byte order (little or big endian).
 
     @throw Error If the component cannot be parsed.
    */
-  void read(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder);
+  void read(const Slice<const byte*>& data, uint32_t start, ByteOrder byteOrder);
   /*!
     @brief Write the metadata from the raw metadata component to the
            binary image \em blob. This method may append to the blob.
@@ -246,7 +245,7 @@ class CiffComponent {
   //! Implements remove(). The default implementation does nothing.
   virtual void doRemove(CrwDirs& crwDirs, uint16_t crwTagId);
   //! Implements read(). The default implementation reads a directory entry.
-  virtual void doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder);
+  virtual void doRead(const Slice<const byte*>& data, uint32_t start, ByteOrder byteOrder);
   //! Implements write()
   virtual size_t doWrite(Blob& blob, ByteOrder byteOrder, size_t offset) = 0;
   //! Set the size of the data area.
@@ -328,11 +327,10 @@ class CiffDirectory : public CiffComponent {
   /*!
     @brief Parse a CIFF directory from a memory buffer
 
-    @param pData     Pointer to the memory buffer containing the directory
-    @param size      Size of the memory buffer
+    @param data      Bytes of the directory.
     @param byteOrder Applicable byte order (little or big endian)
    */
-  void readDirectory(const byte* pData, size_t size, ByteOrder byteOrder);
+  void readDirectory(const Slice<const byte*>& data, ByteOrder byteOrder);
   //@}
 
  private:
@@ -350,7 +348,7 @@ class CiffDirectory : public CiffComponent {
    */
   size_t doWrite(Blob& blob, ByteOrder byteOrder, size_t offset) override;
   // See base class comment
-  void doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) override;
+  void doRead(const Slice<const byte*>& data, uint32_t start, ByteOrder byteOrder) override;
   //@}
 
   //! @name Accessors
