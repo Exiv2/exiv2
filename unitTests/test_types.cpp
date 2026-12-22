@@ -174,6 +174,13 @@ TEST(Rational, parseRationalFromLongIsOK) {
   ASSERT_TRUE(ok);
 }
 
+TEST(Rational, parseRationalFromIntegerOutOfInt32RangeDoesNotWrap) {
+  bool ok{false};
+  ASSERT_EQ(parseRational("2147483648.0", ok), parseRational("2147483648", ok));
+  ASSERT_EQ(parseRational("4294967296.0", ok), parseRational("4294967296", ok));
+  ASSERT_EQ(parseRational("-2147483649.0", ok), parseRational("-2147483649", ok));
+}
+
 TEST(Rational, parseRationalFromBoolIsOK) {
   bool ok{true};
   Rational rational = parseRational("true", ok);
