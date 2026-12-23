@@ -60,6 +60,16 @@ class XMLValidator {
   // error out if the depth exceeds this limit.
   const size_t max_recursion_depth_;
 
+  // Real-world XMP nests only a handful of levels (well under 20). The shared
+  // image recursion limit (default 1000, also used by the BMFF/ASF parsers) is
+  // deep enough that the xmpsdk RDF parser can still exhaust a small thread
+  // stack before this validator rejects the packet (Exiv2 #9322: a ~990-level
+  // rdf:parseType="Resource" chain overflows a 256 KiB stack in ParseRDF.cpp).
+  // Cap the XMP validation depth at a stack-safe value, independently of the
+  // image-wide limit, so the deeply nested tree is rejected before xmpsdk ever
+  // recurses over it.
+  static constexpr size_t kMaxXmpNestingDepth = 100;
+
   XML_Parser parser_;
 
  public:
@@ -76,7 +86,8 @@ class XMLValidator {
   // Private constructor, because this class is only constructed by
   // the (static) check method.
   explicit XMLValidator(RecursionLimit max_recursion_depth) :
-      max_recursion_depth_(max_recursion_depth.remaining()), parser_(XML_ParserCreateNS(nullptr, '@')) {
+      max_recursion_depth_(std::min(max_recursion_depth.remaining(), kMaxXmpNestingDepth)),
+      parser_(XML_ParserCreateNS(nullptr, '@')) {
     if (!parser_) {
       throw Error(ErrorCode::kerXMPToolkitError, "Could not create expat parser");
     }
