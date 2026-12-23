@@ -99,7 +99,7 @@ void RafImage::printStructure(std::ostream& out, PrintStructureOption option, si
 
     address = io_->tell();
     byte data1[5];
-    io_->read(data1, 4);
+    io_->readOrThrow(data1, 4);
     data1[4] = 0;
     {
       out << Internal::indent(depth) << stringFormat(format, address, 4)  // 16
@@ -108,7 +108,7 @@ void RafImage::printStructure(std::ostream& out, PrintStructureOption option, si
 
     address = io_->tell();
     byte data2[9];
-    io_->read(data2, 8);
+    io_->readOrThrow(data2, 8);
     data2[8] = 0;
     {
       out << Internal::indent(depth) << stringFormat(format, address, 8)  // 20
@@ -117,7 +117,7 @@ void RafImage::printStructure(std::ostream& out, PrintStructureOption option, si
 
     address = io_->tell();
     byte camdata[33];
-    io_->read(camdata, 32);
+    io_->readOrThrow(camdata, 32);
     camdata[32] = 0;
     {
       out << Internal::indent(depth) << stringFormat(format, address, 32)  // 28
@@ -126,7 +126,7 @@ void RafImage::printStructure(std::ostream& out, PrintStructureOption option, si
 
     address = io_->tell();
     byte dir_version[5];
-    io_->read(dir_version, 4);
+    io_->readOrThrow(dir_version, 4);
     dir_version[4] = 0;
     {
       out << Internal::indent(depth) << stringFormat(format, address, 4)  // 60
@@ -143,10 +143,10 @@ void RafImage::printStructure(std::ostream& out, PrintStructureOption option, si
 
     address = io_->tell();
     byte jpg_img_offset[4];
-    io_->read(jpg_img_offset, 4);
+    io_->readOrThrow(jpg_img_offset, 4);
     byte jpg_img_length[4];
     size_t address2 = io_->tell();
-    io_->read(jpg_img_length, 4);
+    io_->readOrThrow(jpg_img_length, 4);
 
     uint32_t jpg_img_off = Exiv2::getULong(jpg_img_offset, bigEndian);
     uint32_t jpg_img_len = Exiv2::getULong(jpg_img_length, bigEndian);
