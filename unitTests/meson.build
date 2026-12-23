@@ -57,6 +57,7 @@ endif
 
 if zlib_dep.found()
   test_sources += files(
+    'test_pgfimage.cpp',
     'test_pngimage.cpp',
   )
 endif
