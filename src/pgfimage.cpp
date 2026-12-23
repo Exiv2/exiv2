@@ -148,11 +148,19 @@ void PgfImage::doWriteMetadata(BasicIo& outIo) {
   // Ensure PGF version.
   byte mnb = readPgfMagicNumber(*io_);
 
-  readPgfHeaderSize(*io_);
+  const size_t oldHeaderSize = readPgfHeaderSize(*io_);
 
   uint32_t w = 0;
   uint32_t h = 0;
   DataBuf header = readPgfHeaderStructure(*io_, w, h);
+
+  // The old header size covers the header structure plus the old user-data
+  // (embedded metadata image). It must at least cover the structure we just
+  // read, and the whole old header must lie inside the input, otherwise the
+  // image data that follows it cannot be located reliably.
+  Internal::enforce(oldHeaderSize >= header.size(), ErrorCode::kerCorruptedMetadata);
+  Internal::enforce(oldHeaderSize <= io_->size() && io_->size() - oldHeaderSize >= 8,
+                    ErrorCode::kerCorruptedMetadata);
 
   ImageCtorParams params(false, false, recursionLimit());
   auto img = ImageFactory::create(ImageType::png, params);
@@ -179,6 +187,8 @@ void PgfImage::doWriteMetadata(BasicIo& outIo) {
     throw Error(ErrorCode::kerImageWriteFailed);
 
   // Write new Header size.
+  Internal::enforce(header.size() + imgSize <= std::numeric_limits<uint32_t>::max(),
+                    ErrorCode::kerCorruptedMetadata);
   auto newHeaderSize = static_cast<uint32_t>(header.size() + imgSize);
   DataBuf buffer(4);
   std::memcpy(buffer.data(), &newHeaderSize, sizeof(uint32_t));
@@ -203,7 +213,11 @@ void PgfImage::doWriteMetadata(BasicIo& outIo) {
   if (outIo.write(imgBuf.c_data(), imgBuf.size()) != imgBuf.size())
     throw Error(ErrorCode::kerImageWriteFailed);
 
-  // Copy the rest of PGF image data.
+  // Copy the rest of PGF image data. Skip the old user-data (embedded
+  // metadata image) first: io_ is still positioned right after the header
+  // structure, so copying from there would retain the old metadata and
+  // displace the image data by the size of the old user-data.
+  io_->seekOrThrow(static_cast<int64_t>(oldHeaderSize + 8), BasicIo::beg, ErrorCode::kerInputDataReadFailed);
 
   DataBuf buf(4096);
   size_t readSize = io_->read(buf.data(), buf.size());
