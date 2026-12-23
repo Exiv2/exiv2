@@ -122,7 +122,7 @@ Run the CLI regression from the tests directory, pointing at the intended build:
 
 ```sh
 cd tests
-EXIV2_BINDIR="$(pwd)/../build/bin" python3 runner.py --config_file suite.conf \
+EXIV2_BINDIR="$(pwd)/../build/bin" python3 -m pytest \
   bugfixes/github/test_panasonic_metadata.py
 ```
 
