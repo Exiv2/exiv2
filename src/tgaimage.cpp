@@ -109,15 +109,16 @@ bool isTgaType(BasicIo& iIo, bool /*advance*/) {
   }
   byte buf[26];
   const size_t curPos = iIo.tell();
-  if (curPos < 26)
-    return false;
-
-  iIo.seek(-26, BasicIo::end);
-  if (iIo.error() || iIo.eof()) {
+  // The signature check must not depend on the current stream position:
+  // ImageFactory normally calls this with the stream at offset 0, so gating
+  // on curPos made the footer check unreachable for files without a .tga
+  // extension (including in-memory buffers, whose path is empty).
+  if (iIo.seek(-26, BasicIo::end) != 0 || iIo.error() || iIo.eof()) {
+    iIo.seek(static_cast<int64_t>(curPos), BasicIo::beg);
     return false;
   }
-  iIo.read(buf, sizeof(buf));
-  if (iIo.error()) {
+  if (iIo.read(buf, sizeof(buf)) != sizeof(buf) || iIo.error()) {
+    iIo.seek(static_cast<int64_t>(curPos), BasicIo::beg);
     return false;
   }
   // some TARGA files, but not all, have a signature string at the end
