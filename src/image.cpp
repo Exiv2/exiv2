@@ -350,6 +350,7 @@ struct IfdWalk {
 
 void Image::printIFDStructure(BasicIo& io, std::ostream& out, Exiv2::PrintStructureOption option, size_t start,
                               bool bSwap, char c, size_t depth) {
+  RECURSION_GUARD(recursion_limit_);
   IfdWalk walk;
   bool bFirst = true;
 
