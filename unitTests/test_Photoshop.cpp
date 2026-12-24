@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <vector>
 
 using namespace Exiv2;
 
@@ -172,4 +173,24 @@ TEST(PhotoshopSetIptcIrb, returnsEmptyBufferWhenDataDoesNotHave8BIM) {
 
   DataBuf buf = Photoshop::setIptcIrb(data.data(), data.size(), iptc);
   ASSERT_TRUE(buf.empty());
+}
+
+TEST(PhotoshopLocateIrb, returns0withLongPascalName) {
+  // A 254- or 255-byte Pascal name pads to 256 bytes, which must not
+  // wrap to 0 when computing the header size.
+  for (const int nameLen : {254, 255}) {
+    std::vector<byte> data{'8', 'B', 'I', 'M', 0x04, 0x04, static_cast<byte>(nameLen)};
+    data.insert(data.end(), nameLen, 'A');
+    if ((nameLen + 1) & 1) {
+      data.push_back(0);
+    }
+    data.insert(data.end(), {0, 0, 0, 4, 'A', 'B', 'C', 'D'});
+
+    const Exiv2::byte* record;
+    uint32_t sizeHdr = 0;
+    uint32_t sizeData = 0;
+    ASSERT_EQ(0, Photoshop::locateIrb(data.data(), data.size(), Photoshop::iptc_, &record, sizeHdr, sizeData));
+    ASSERT_EQ(266u, sizeHdr);
+    ASSERT_EQ(4u, sizeData);
+  }
 }
