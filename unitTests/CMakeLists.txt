@@ -40,6 +40,7 @@ add_executable(
   test_print_structure.cpp
   test_safe_op.cpp
   test_slice.cpp
+  test_tags.cpp
   test_tiffheader.cpp
   test_tiff_large_values.cpp
   test_tiff_makernotes.cpp
