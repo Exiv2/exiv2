@@ -72,7 +72,9 @@ int Photoshop::locateIrb(const byte* pPsData, size_t sizePsData, uint16_t psTag,
     std::cerr << "0x" << std::hex << type << std::dec << " ";
 #endif
     // Pascal string is padded to have an even size (including size byte)
-    byte psSize = pPsData[position] + 1;
+    // Use a wider type: a 254- or 255-byte name pads to 256, which
+    // would wrap to 0 in a byte.
+    uint16_t psSize = static_cast<uint16_t>(pPsData[position] + 1);
     psSize += (psSize & 1);
     position += psSize;
     if (position + 4 > sizePsData) {
