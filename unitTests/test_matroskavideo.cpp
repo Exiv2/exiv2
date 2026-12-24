@@ -31,6 +31,19 @@ TEST(MatroskaVideo, emptyThrowError) {
   ASSERT_THROW(mkv.readMetadata(), Exiv2::Error);
 }
 
+TEST(MatroskaVideo, writeMetadataIsNotImplemented) {
+  auto memIo = std::make_unique<MemIo>();
+  MatroskaVideo mkv(std::move(memIo), defaultImageCtorParams(false));
+
+  try {
+    mkv.writeMetadata();
+    FAIL();
+  } catch (const Exiv2::Error& e) {
+    ASSERT_EQ(ErrorCode::kerWritingImageFormatUnsupported, e.code());
+    ASSERT_STREQ("Writing to Matroska images is not supported", e.what());
+  }
+}
+
 TEST(MatroskaVideo, printStructurePrintsNothingAndthrowError) {
   auto memIo = std::make_unique<MemIo>();
   MatroskaVideo mkv(std::move(memIo), defaultImageCtorParams(false));

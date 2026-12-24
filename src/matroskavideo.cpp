@@ -605,6 +605,7 @@ std::string MatroskaVideo::mimeType() const {
 }
 
 void MatroskaVideo::writeMetadata() {
+  throw(Error(ErrorCode::kerWritingImageFormatUnsupported, "Matroska"));
 }
 
 void MatroskaVideo::readMetadata() {

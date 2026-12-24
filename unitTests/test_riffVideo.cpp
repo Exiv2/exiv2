@@ -31,6 +31,19 @@ TEST(RiffVideo, emptyThrowError) {
   ASSERT_THROW(riff.readMetadata(), Exiv2::Error);
 }
 
+TEST(RiffVideo, writeMetadataIsNotImplemented) {
+  auto memIo = std::make_unique<MemIo>();
+  RiffVideo riff(std::move(memIo), defaultImageCtorParams(false));
+
+  try {
+    riff.writeMetadata();
+    FAIL();
+  } catch (const Exiv2::Error& e) {
+    ASSERT_EQ(ErrorCode::kerWritingImageFormatUnsupported, e.code());
+    ASSERT_STREQ("Writing to RIFF images is not supported", e.what());
+  }
+}
+
 TEST(RiffVideo, printStructurePrintsNothingAndthrowError) {
   auto memIo = std::make_unique<MemIo>();
   RiffVideo riff(std::move(memIo), defaultImageCtorParams(false));
