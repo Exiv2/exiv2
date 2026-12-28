@@ -390,57 +390,40 @@ void FileIo::transfer(BasicIo& src) {
     // Check if the file can be written to, if it already exists
     if (open("a+b") != 0) {
       // Remove the (temporary) file
-      fs::remove(fileIo->path());
+      fs::remove(fileIo->p_->path_);
       throw Error(ErrorCode::kerFileOpenFailed, path(), "a+b", strError());
     }
     close();
 
-    bool statOk = true;
-    fs::perms origStMode;
-    const auto& pf = path();
+    const auto& target = p_->path_;
+    const auto& source = fileIo->p_->path_;
 
-    Impl::StructStat buf1;
-    if (p_->stat(buf1) == -1) {
-      statOk = false;
-    }
-    origStMode = buf1.st_mode;
+    Impl::StructStat origStat;
+    const bool statOk = p_->stat(origStat) != -1;
 
-    {
 #if defined(_WIN32) && defined(REPLACEFILE_IGNORE_MERGE_ERRORS)
-      // Windows implementation that deals with the fact that ::rename fails
-      // if the target filename still exists, which regularly happens when
-      // that file has been opened with FILE_SHARE_DELETE by another process,
-      // like a virus scanner or disk indexer
-      // (see also http://stackoverflow.com/a/11023068)
-      auto ret =
-          ReplaceFileA(pf.c_str(), fileIo->path().c_str(), nullptr, REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr);
-      if (ret == 0) {
-        if (GetLastError() != ERROR_FILE_NOT_FOUND)
-          throw Error(ErrorCode::kerFileRenameFailed, fileIo->path(), pf, strError());
-        fs::rename(fileIo->path(), pf);
-        fs::remove(fileIo->path());
-      } else {
-        if (fileExists(pf) && fs::remove(pf) != 0)
-          throw Error(ErrorCode::kerCallFailed, pf, strError(), "fs::remove");
-        fs::rename(fileIo->path(), pf);
-        fs::remove(fileIo->path());
-      }
+    // Windows implementation that deals with the fact that ::rename fails
+    // if the target filename still exists, which regularly happens when
+    // that file has been opened with FILE_SHARE_DELETE by another process,
+    // like a virus scanner or disk indexer
+    // (see also http://stackoverflow.com/a/11023068)
+    if (!ReplaceFileW(target.c_str(), source.c_str(), nullptr, REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr)) {
+      if (GetLastError() != ERROR_FILE_NOT_FOUND)
+        throw Error(ErrorCode::kerFileRenameFailed, fileIo->path(), path(), strError());
+      fs::rename(source, target);
+    }
 #else
-      if (fileExists(pf) && fs::remove(pf) != 0) {
-        throw Error(ErrorCode::kerCallFailed, pf, strError(), "fs::remove");
-      }
-      fs::rename(fileIo->path(), pf);
-      fs::remove(fileIo->path());
+    fs::rename(source, target);  // replaces target if it exists
 #endif
-      // Check permissions of new file
-      auto newStMode = fs::status(pf).permissions();
-      // Set original file permissions
-      if (statOk && origStMode != newStMode) {
-        fs::permissions(pf, origStMode);
+
+    // Set original file permissions
+    if (statOk && origStat.st_mode != fs::status(target).permissions()) {
+      std::error_code ec;
+      fs::permissions(target, origStat.st_mode, ec);
 #ifndef SUPPRESS_WARNINGS
-        EXV_WARNING << Error(ErrorCode::kerCallFailed, pf, strError(), "::chmod") << "\n";
+      if (ec)
+        EXV_WARNING << Error(ErrorCode::kerCallFailed, path(), ec.message(), "::chmod") << "\n";
 #endif
-      }
     }
   }  // if (fileIo)
   else {

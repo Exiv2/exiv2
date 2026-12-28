@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 
 namespace fs = std::filesystem;
 using namespace Exiv2;
@@ -106,4 +107,26 @@ TEST(AFileIO, mappedRegionStaysReadableWhileTheFileIsWritten) {
     file.close();
   }
   fs::remove(path);
+}
+
+TEST(AFileIO, transferReplacesAnExistingFile) {
+  const auto dir = fs::temp_directory_path();
+  for (const fs::path name : {u8"exiv2_transfer_Reagan", u8"exiv2_transfer_Реган"}) {
+    const fs::path target = dir / fs::path(name).concat(".dat");
+    const fs::path source = dir / fs::path(name).concat(".tmp");
+    std::ofstream(target, std::ios::binary) << "old contents";
+    std::ofstream(source, std::ios::binary) << "new";
+
+    FileIo targetIo(target);
+    FileIo sourceIo(source);
+    EXPECT_NO_THROW(targetIo.transfer(sourceIo));
+
+    EXPECT_FALSE(fs::exists(source));
+    std::string contents;
+    std::ifstream(target, std::ios::binary) >> contents;
+    EXPECT_EQ("new", contents);
+
+    fs::remove(target);
+    fs::remove(source);
+  }
 }
