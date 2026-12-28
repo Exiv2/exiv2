@@ -138,7 +138,7 @@ const CiffComponent::UniquePtr& CiffDirectory::doAdd(UniquePtr component) {
 
 const byte CiffHeader::signature_[] = {'H', 'E', 'A', 'P', 'C', 'C', 'D', 'R'};
 
-void CiffHeader::read(const byte* pData, size_t size) {
+void CiffHeader::read(const byte* pData, size_t size, RecursionLimit recursionLimit) {
   if (size < 14)
     throw Error(ErrorCode::kerNotACrwImage);
 
@@ -164,14 +164,16 @@ void CiffHeader::read(const byte* pData, size_t size) {
   }
 
   pRootDir_ = std::make_unique<CiffDirectory>();
-  pRootDir_->readDirectory(pData + offset_, size - offset_, byteOrder_);
+  pRootDir_->readDirectory(pData + offset_, size - offset_, byteOrder_, recursionLimit);
 }  // CiffHeader::read
 
-void CiffComponent::read(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) {
-  doRead(pData, size, start, byteOrder);
+void CiffComponent::read(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder,
+                         RecursionLimit& recursionLimit) {
+  doRead(pData, size, start, byteOrder, recursionLimit);
 }
 
-void CiffComponent::doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) {
+void CiffComponent::doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder,
+                           RecursionLimit& /*recursionLimit*/) {
   // We're going read 10 bytes. Make sure they won't be out-of-bounds.
   enforce(size >= 10 && start <= size - 10, ErrorCode::kerNotACrwImage);
   tag_ = getUShort(pData + start, byteOrder);
@@ -209,21 +211,27 @@ void CiffComponent::doRead(const byte* pData, size_t size, uint32_t start, ByteO
 
 }  // CiffComponent::doRead
 
-void CiffDirectory::doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) {
-  CiffComponent::doRead(pData, size, start, byteOrder);
+void CiffDirectory::doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder,
+                           RecursionLimit& recursionLimit) {
+  CiffComponent::doRead(pData, size, start, byteOrder, recursionLimit);
 #ifdef EXIV2_DEBUG_MESSAGES
   std::cout << "Reading directory 0x" << std::hex << tag() << "\n";
 #endif
   if (this->offset() + this->size() > size)
     throw Error(ErrorCode::kerOffsetOutOfRange);
 
-  readDirectory(pData + offset(), this->size(), byteOrder);
+  readDirectory(pData + offset(), this->size(), byteOrder, recursionLimit);
 #ifdef EXIV2_DEBUG_MESSAGES
   std::cout << "<---- 0x" << std::hex << tag() << "\n";
 #endif
 }  // CiffDirectory::doRead
 
-void CiffDirectory::readDirectory(const byte* pData, size_t size, ByteOrder byteOrder) {
+void CiffDirectory::readDirectory(const byte* pData, size_t size, ByteOrder byteOrder, RecursionLimit& recursionLimit) {
+  // Bound the nesting depth of CIFF directories. Without this, a crafted
+  // file with tens of thousands of nested directories (each level only
+  // needs 16 bytes) exhausts the stack in the mutual recursion between
+  // readDirectory() and doRead().
+  RECURSION_GUARD(recursionLimit);
   if (size < 4)
     throw Error(ErrorCode::kerCorruptedMetadata);
   uint32_t o = getULong(pData + size - 4, byteOrder);
@@ -245,7 +253,7 @@ void CiffDirectory::readDirectory(const byte* pData, size_t size, ByteOrder byte
       return std::make_unique<CiffEntry>();
     }();
     m->setDir(this->tag());
-    m->read(pData, size, o, byteOrder);
+    m->read(pData, size, o, byteOrder, recursionLimit);
     add(std::move(m));
     o += 10;
   }

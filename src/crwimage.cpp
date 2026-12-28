@@ -107,7 +107,7 @@ void CrwImage::writeMetadata() {
 void CrwParser::decode(CrwImage* pCrwImage, const byte* pData, size_t size) {
   // Parse the image, starting with a CIFF header component
   Internal::CiffHeader header;
-  header.read(pData, size);
+  header.read(pData, size, pCrwImage->recursionLimit());
   header.decode(*pCrwImage);
 
   // a hack to get absolute offset of preview image inside CRW structure
@@ -121,7 +121,7 @@ void CrwParser::encode(Blob& blob, const byte* pData, size_t size, const CrwImag
   // Parse image, starting with a CIFF header component
   Internal::CiffHeader header;
   if (size != 0) {
-    header.read(pData, size);
+    header.read(pData, size, pCrwImage->recursionLimit());
   }
 
   // Encode Exif tags from image into the CRW parse tree and write the
