@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <thread>
@@ -268,9 +269,14 @@ TEST(AFileIO, transferNeverLeavesTargetMissing) {
   std::atomic<unsigned> missing{0};
   std::thread watcher([&] {
     while (!stop.load()) {
-      std::error_code statEc;
-      if (!fs::exists(victim, statEc))
-        ++missing;
+      // Check in bursts and sleep in between. Valgrind runs one thread at a
+      // time, and a loop that never blocks starves the transferring thread.
+      for (int i = 0; i < 100 && !stop.load(); ++i) {
+        std::error_code statEc;
+        if (!fs::exists(victim, statEc))
+          ++missing;
+      }
+      std::this_thread::sleep_for(std::chrono::microseconds(100));
     }
   });
 
