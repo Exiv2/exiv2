@@ -908,7 +908,7 @@ void XPathIo::transfer(BasicIo& src) {
       auto pos = subject.find(search);
       while (pos != std::string::npos) {
         subject.replace(pos, search.length(), replace);
-        pos += subject.find(search, pos + replace.length());
+        pos = subject.find(search, pos + replace.length());
       }
     };
 
@@ -1097,6 +1097,8 @@ int RemoteIo::open() {
     if (length < 0) {  // unable to get the length of remote file, get the whole file content.
       std::string data;
       p_->getDataByRange(std::numeric_limits<size_t>::max(), std::numeric_limits<size_t>::max(), data);
+      if (data.length() > static_cast<size_t>(MAX_REMOTE_FILE_SIZE))
+        throw Error(ErrorCode::kerErrorMessage, "the remote file is too large");
       p_->size_ = data.length();
       size_t nBlocks = (p_->size_ + p_->blockSize_ - 1) / p_->blockSize_;
       p_->blocksMap_.resize(nBlocks);
