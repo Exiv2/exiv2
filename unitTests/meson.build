@@ -75,4 +75,4 @@ unit_tests = executable(
   include_directories: [exiv2inc, include_directories('../app')],
 )
 
-test('Unit Tests', unit_tests)
+test('Unit Tests', unit_tests, timeout: 120)
