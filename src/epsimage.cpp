@@ -523,7 +523,7 @@ void readWriteEpsMetadata(BasicIo& io, std::string& xmpPacket, NativePreviewList
     } else if (posEndComments == posEndEps && line.starts_with("%%Creator: Adobe Illustrator") &&
                firstLine == "%!PS-Adobe-3.0 EPSF-3.0") {
       illustrator8 = true;
-    } else if (posEndComments == posEndEps && line.starts_with("%AI7_Thumbnail:")) {
+    } else if (posEndComments == posEndEps && posAi7Thumbnail == posEndEps && line.starts_with("%AI7_Thumbnail:")) {
       posAi7Thumbnail = startPos;
     } else if (posEndComments == posEndEps && posAi7Thumbnail != posEndEps && posAi7ThumbnailEndData == posEndEps &&
                line == "%%EndData") {
@@ -720,8 +720,10 @@ void readWriteEpsMetadata(BasicIo& io, std::string& xmpPacket, NativePreviewList
       lineStreamBeginData >> dummy;
       std::string type;
       lineStreamBeginData >> type;
-      nativePreview.position_ = static_cast<long>(posAfterBeginData);
-      nativePreview.size_ = static_cast<uint32_t>(posAi7ThumbnailEndData - posAfterBeginData);
+      nativePreview.position_ = posAfterBeginData;
+      nativePreview.size_ = posAi7ThumbnailEndData >= posAfterBeginData
+                                ? posAi7ThumbnailEndData - posAfterBeginData
+                                : 0;
       nativePreview.filter_ = "hex-ai7thumbnail-pnm";
       nativePreview.mimeType_ = "image/x-portable-anymap";
       if (depthStr != "8") {
