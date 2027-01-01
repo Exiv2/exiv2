@@ -12,6 +12,7 @@ test_sources = files(
   'test_LangAltValueRead.cpp',
   'test_makernote_int.cpp',
   'test_Photoshop.cpp',
+  'test_panasonicmn.cpp',
   'test_TimeValue.cpp',
   'test_XmpKey.cpp',
   'test_basicio.cpp',
