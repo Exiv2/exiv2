@@ -30,6 +30,7 @@ test_sources = files(
   'test_image_int.cpp',
   'test_jp2image.cpp',
   'test_jp2image_int.cpp',
+  'test_jpgimage.cpp',
   'test_poc_files.cpp',
   'test_print_structure.cpp',
   'test_safe_op.cpp',
@@ -75,4 +76,6 @@ unit_tests = executable(
   include_directories: [exiv2inc, include_directories('../app')],
 )
 
-test('Unit Tests', unit_tests)
+# Allow headroom for large Exif fixtures and XMP concurrency tests under
+# sanitizers and on slower CI VMs.
+test('Unit Tests', unit_tests, timeout: 120)
