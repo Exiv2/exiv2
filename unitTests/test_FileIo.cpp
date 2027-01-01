@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <string>
 
 namespace fs = std::filesystem;
 using namespace Exiv2;
@@ -129,4 +131,41 @@ TEST(AFileIO, transferReplacesAnExistingFile) {
     fs::remove(target);
     fs::remove(source);
   }
+}
+
+TEST(AnXPathIO, transferKeepsTheGeneratedFile) {
+  const auto readAll = [](const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(file), {});
+  };
+
+  fs::path tempPath;
+  fs::path genPath;
+  {
+    XPathIo io("data://image/jpeg;base64,b2xkIGRhdGE=");
+    tempPath = io.path();
+    EXPECT_EQ(XPathIo::TEMP_FILE_EXT, tempPath.extension());
+    EXPECT_EQ("old data", readAll(tempPath));
+
+    genPath = fs::path(tempPath).replace_extension(XPathIo::GEN_FILE_EXT);
+    for (const std::string contents : {"first", "second"}) {
+      MemIo src(reinterpret_cast<const byte*>(contents.data()), contents.size());
+      ASSERT_NO_THROW(io.transfer(src));
+      EXPECT_EQ(genPath, io.path());
+      EXPECT_EQ(contents, readAll(genPath));
+    }
+  }
+  EXPECT_FALSE(fs::exists(tempPath));
+  EXPECT_TRUE(fs::remove(genPath));
+}
+
+TEST(AnXPathIO, removesTheTemporaryFile) {
+  fs::path tempPath;
+  {
+    XPathIo io("data://image/jpeg;base64,b2xkIGRhdGE=");
+    tempPath = io.path();
+    EXPECT_EQ(0, io.open());
+    EXPECT_TRUE(fs::exists(tempPath));
+  }
+  EXPECT_FALSE(fs::exists(tempPath));
 }
