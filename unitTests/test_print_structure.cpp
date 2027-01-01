@@ -1193,3 +1193,19 @@ TEST_P(PrintStructure, matchesWhatExiv2Printed) {
 
 INSTANTIATE_TEST_SUITE_P(Dump, PrintStructure, ::testing::ValuesIn(dumps),
                          [](const auto& info) { return std::string(info.param.name); });
+
+TEST(PrintStructure, truncatedRafThrowsBeforePrintingHeaderFields) {
+  std::string header28 = "FUJIFILMCCD-RAW ";
+  header28.resize(28, '\0');
+  auto image28 = ImageFactory::open(reinterpret_cast<const byte*>(header28.data()), header28.size());
+  std::ostringstream os28;
+  EXPECT_THROW(image28->printStructure(os28, kpsBasic), Error);
+  EXPECT_EQ(os28.str().find("camera"), std::string::npos);
+
+  std::string header84 = header28;
+  header84.resize(84, '\0');
+  auto image84 = ImageFactory::open(reinterpret_cast<const byte*>(header84.data()), header84.size());
+  std::ostringstream os84;
+  EXPECT_THROW(image84->printStructure(os84, kpsBasic), Error);
+  EXPECT_EQ(os84.str().find("JPEG offset"), std::string::npos);
+}
