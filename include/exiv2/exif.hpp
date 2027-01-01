@@ -244,6 +244,9 @@ class EXIV2API ExifThumbC {
     @return The number of bytes written.
   */
   [[nodiscard]] size_t writeFile(const std::string& path) const;
+#ifdef _WIN32
+  [[nodiscard]] size_t writeFile(const std::wstring& path) const;
+#endif
 #endif
   /*!
     @brief Return the MIME type of the thumbnail, either \c "image/tiff"
@@ -340,6 +343,9 @@ class EXIV2API ExifThumb : public ExifThumbC {
     @note  Additional existing Exif thumbnail tags are not modified.
    */
   void setJpegThumbnail(const std::string& path);
+#ifdef _WIN32
+  void setJpegThumbnail(const std::wstring& path);
+#endif
 #endif
   /*!
     @brief Set the Exif thumbnail to the JPEG image pointed to by \em buf,

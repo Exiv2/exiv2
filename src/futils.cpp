@@ -271,6 +271,16 @@ bool fileExists(const std::string& path) {
 #endif
 }
 
+#ifdef _WIN32
+bool fileExists([[maybe_unused]] const std::wstring& path) {
+#ifdef EXV_ENABLE_FILESYSTEM
+  return fs::exists(path);
+#else
+  return false;
+#endif
+}
+#endif
+
 std::string strError() {
   int error = errno;
 #ifdef EXV_HAVE_STRERROR_R

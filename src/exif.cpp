@@ -392,6 +392,22 @@ size_t ExifThumbC::writeFile(const std::string& path) const {
 
   return Exiv2::writeFile(buf, name);
 }
+
+#ifdef _WIN32
+size_t ExifThumbC::writeFile(const std::wstring& path) const {
+  auto thumbnail = Thumbnail::create(exifData_);
+  if (!thumbnail)
+    return 0;
+
+  const std::string ext = thumbnail->extension();
+  const std::wstring name = path + std::wstring(ext.begin(), ext.end());
+  DataBuf buf(thumbnail->copy(exifData_));
+  if (buf.empty())
+    return 0;
+
+  return Exiv2::writeFile(buf, name);
+}
+#endif
 #endif
 
 const char* ExifThumbC::mimeType() const {
@@ -437,6 +453,13 @@ void ExifThumb::setJpegThumbnail(const std::string& path) {
   DataBuf thumb = readFile(path);  // may throw
   setJpegThumbnail(thumb.c_data(), thumb.size());
 }
+
+#ifdef _WIN32
+void ExifThumb::setJpegThumbnail(const std::wstring& path) {
+  DataBuf thumb = readFile(path);  // may throw
+  setJpegThumbnail(thumb.c_data(), thumb.size());
+}
+#endif
 #endif
 
 void ExifThumb::setJpegThumbnail(const byte* buf, size_t size) {
