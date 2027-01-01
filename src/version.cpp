@@ -2,6 +2,7 @@
 
 #include "version.hpp"
 #include "config.h"
+#include "fspath_int.hpp"
 #include "futils.hpp"
 #include "image_int.hpp"
 #include "makernote_int.hpp"
@@ -125,10 +126,19 @@ static std::vector<std::string> getLoadedLibraries() {
   HMODULE handles[200];
   DWORD cbNeeded;
   if (EnumProcessModules(GetCurrentProcess(), handles, static_cast<DWORD>(std::size(handles)), &cbNeeded)) {
+#if defined(_WIN32) && defined(EXV_ENABLE_FILESYSTEM)
+    wchar_t szFilename[_MAX_PATH];
+#else
     char szFilename[_MAX_PATH];
+#endif
     for (DWORD h = 0; h < cbNeeded / sizeof(handles[0]); h++) {
+#if defined(_WIN32) && defined(EXV_ENABLE_FILESYSTEM)
+      GetModuleFileNameW(handles[h], szFilename, static_cast<DWORD>(std::size(szFilename)));
+      pushPath(Exiv2::Internal::fromFsPath(szFilename), libs, paths);
+#else
       GetModuleFileNameA(handles[h], szFilename, static_cast<DWORD>(std::size(szFilename)));
       pushPath(szFilename, libs, paths);
+#endif
     }
   }
 #endif

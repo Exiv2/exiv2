@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "enforce.hpp"
+#include "fspath_int.hpp"
 #include "image_int.hpp"
 
 // + standard includes
@@ -264,7 +265,7 @@ bool fileExists(const std::string& path) {
     return true;
   }
 #ifdef EXV_ENABLE_FILESYSTEM
-  return fs::exists(path);
+  return fs::exists(Internal::toFsPath(path));
 #else
   return false;
 #endif
@@ -411,8 +412,12 @@ std::string getProcessPath() {
 #else
   try {
 #ifdef _WIN32
-    TCHAR pathbuf[MAX_PATH];
-    GetModuleFileName(nullptr, pathbuf, MAX_PATH);
+    std::wstring pathbuf(MAX_PATH, L'\0');
+    DWORD len = 0;
+    // the path is truncated if the buffer is too small
+    while ((len = GetModuleFileNameW(nullptr, pathbuf.data(), static_cast<DWORD>(pathbuf.size()))) == pathbuf.size())
+      pathbuf.resize(pathbuf.size() * 2);
+    pathbuf.resize(len);
     auto path = fs::path(pathbuf);
 #elif defined(__APPLE__)
     char pathbuf[2048];
@@ -427,7 +432,7 @@ std::string getProcessPath() {
     auto path = fs::read_symlink("/proc/self/exe");
 #endif
     return path.parent_path().string();
-  } catch (const fs::filesystem_error&) {
+  } catch (const std::system_error&) {
     return "unknown";
   }
 #endif

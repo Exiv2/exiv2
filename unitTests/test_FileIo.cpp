@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 #include "basicio.hpp"
+#include "error.hpp"
+#include "futils.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -168,4 +170,24 @@ TEST(AnXPathIO, removesTheTemporaryFile) {
     EXPECT_TRUE(fs::exists(tempPath));
   }
   EXPECT_FALSE(fs::exists(tempPath));
+}
+
+TEST(AFileIO, freeFunctionsAcceptUtf8Paths) {
+  // Narrow paths are UTF-8 on every platform
+  const fs::path path = fs::temp_directory_path() / u8"exiv2_free_functions_Реган.dat";
+  const auto u8Path = path.u8string();
+  const std::string narrowPath(u8Path.begin(), u8Path.end());
+  fs::remove(path);
+  EXPECT_FALSE(fileExists(narrowPath));
+
+  const std::string contents = "contents";
+  const DataBuf buf(reinterpret_cast<const byte*>(contents.data()), contents.size());
+  EXPECT_EQ(contents.size(), writeFile(buf, narrowPath));
+  EXPECT_TRUE(fs::exists(path));
+  EXPECT_TRUE(fileExists(narrowPath));
+
+  const DataBuf read = readFile(narrowPath);
+  EXPECT_EQ(contents, std::string(read.c_str(), read.size()));
+  EXPECT_TRUE(fs::remove(path));
+  EXPECT_THROW(readFile(narrowPath), Error);
 }
