@@ -654,7 +654,7 @@ Rational parseRational(const std::string& s, bool& ok) {
   if (ok)
     return ret;
 
-  auto l = stringTo<long>(s, ok);
+  auto l = stringTo<int32_t>(s, ok);
   if (ok)
     return {l, 1};
 
