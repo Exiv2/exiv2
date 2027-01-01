@@ -138,18 +138,57 @@ TEST(AUri, parseAndDecodeUrl2) {
 }
 
 TEST(AUri, parseAndDecodeUrl3) {
-  const std::string url("http://host?query@");  // bogus uri
+  const std::string url("http://host?query@");  // '@' in the query is not a userinfo delimiter
   Uri uri = Uri::Parse(url);
 
-  ASSERT_EQ("", uri.QueryString);
+  ASSERT_EQ("?query@", uri.QueryString);
   ASSERT_EQ("http", uri.Protocol);
-  ASSERT_EQ("", uri.Host);
+  ASSERT_EQ("host", uri.Host);
   ASSERT_EQ("80", uri.Port);
   ASSERT_EQ("", uri.Path);
-  ASSERT_EQ("host?query", uri.Username);
+  ASSERT_EQ("", uri.Username);
   ASSERT_EQ("", uri.Password);
 
   Uri::Decode(uri);
+}
+
+TEST(AUri, atInQueryIsNotUserinfo) {
+  Uri uri = Uri::Parse("http://trusted.example/p?x=@evil.example");
+
+  ASSERT_EQ("trusted.example", uri.Host);
+  ASSERT_EQ("80", uri.Port);
+  ASSERT_EQ("/p", uri.Path);
+  ASSERT_EQ("?x=@evil.example", uri.QueryString);
+  ASSERT_EQ("", uri.Username);
+  ASSERT_EQ("", uri.Password);
+}
+
+TEST(AUri, atInPathIsNotUserinfo) {
+  Uri uri = Uri::Parse("http://trusted.example/a@b/path?x=1");
+
+  ASSERT_EQ("trusted.example", uri.Host);
+  ASSERT_EQ("/a@b/path", uri.Path);
+  ASSERT_EQ("?x=1", uri.QueryString);
+  ASSERT_EQ("", uri.Username);
+}
+
+TEST(AUri, atInFragmentIsNotUserinfo) {
+  Uri uri = Uri::Parse("http://trusted.example#x=@evil.example");
+
+  ASSERT_EQ("trusted.example", uri.Host);
+  ASSERT_EQ("80", uri.Port);
+  ASSERT_EQ("", uri.Username);
+}
+
+TEST(AUri, userinfoInAuthority) {
+  Uri uri = Uri::Parse("http://user:pass@trusted.example:8080/p?x=@ordinary");
+
+  ASSERT_EQ("user", uri.Username);
+  ASSERT_EQ("pass", uri.Password);
+  ASSERT_EQ("trusted.example", uri.Host);
+  ASSERT_EQ("8080", uri.Port);
+  ASSERT_EQ("/p", uri.Path);
+  ASSERT_EQ("?x=@ordinary", uri.QueryString);
 }
 
 #if 0

@@ -326,9 +326,13 @@ Uri Uri::Parse(const std::string& uri) {
   // username & password
   const auto authStart = protocolEnd;
 
-  auto authEnd = std::find(authStart, uriEnd, '@');
+  // The authority ends at the first '/', '?' or '#' (RFC 3986, section 3.2).
+  // Only an '@' inside it separates the userinfo from the host.
+  const auto authorityEnd = std::find_if(authStart, uriEnd, [](char c) { return c == '/' || c == '?' || c == '#'; });
+
+  auto authEnd = std::find(authStart, authorityEnd, '@');
   assert(authStart <= authEnd);
-  if (authEnd != uriEnd) {
+  if (authEnd != authorityEnd) {
     const auto userStart = authStart;
     if (auto userEnd = std::find(authStart, authEnd, ':'); userEnd != authEnd) {
       assert(authStart <= userEnd);
@@ -355,7 +359,7 @@ Uri Uri::Parse(const std::string& uri) {
   assert(hostStart <= pathStart);
   assert(hostStart <= queryStart);
 
-  const auto portEnd = (pathStart < uriEnd) ? pathStart : queryStart;
+  const auto portEnd = authorityEnd;
   auto hostEnd = std::find(hostStart, portEnd, ':');  // check for port
 
   assert(hostStart <= hostEnd);
