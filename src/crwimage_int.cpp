@@ -164,23 +164,26 @@ void CiffHeader::read(const byte* pData, size_t size) {
   }
 
   pRootDir_ = std::make_unique<CiffDirectory>();
-  pRootDir_->readDirectory(pData + offset_, size - offset_, byteOrder_);
+  enforce(offset_ < size, ErrorCode::kerCorruptedMetadata);
+  pRootDir_->readDirectory({pData, offset_, size}, byteOrder_);
 }  // CiffHeader::read
 
-void CiffComponent::read(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) {
-  doRead(pData, size, start, byteOrder);
+void CiffComponent::read(const Slice<const byte*>& data, uint32_t start, ByteOrder byteOrder) {
+  doRead(data, start, byteOrder);
 }
 
-void CiffComponent::doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) {
-  // We're going read 10 bytes. Make sure they won't be out-of-bounds.
+void CiffComponent::doRead(const Slice<const byte*>& data, uint32_t start, ByteOrder byteOrder) {
+  const auto size = data.size();
+  // We're going to read 10 bytes. Make sure they won't be out-of-bounds.
   enforce(size >= 10 && start <= size - 10, ErrorCode::kerNotACrwImage);
-  tag_ = getUShort(pData + start, byteOrder);
+  const auto entry = data.subSlice(start, static_cast<size_t>(start) + 10);
+  tag_ = getUShort(entry, byteOrder);
 
   DataLocId dl = dataLocation();
 
   if (dl == DataLocId::valueData) {
-    size_ = getULong(pData + start + 2, byteOrder);
-    offset_ = getULong(pData + start + 6, byteOrder);
+    size_ = getULong(entry.cbegin() + 2, byteOrder);
+    offset_ = getULong(entry.cbegin() + 6, byteOrder);
 
     // Make sure that the sub-region does not overlap with the 10 bytes
     // that we just read. (Otherwise a malicious file could cause an
@@ -201,7 +204,7 @@ void CiffComponent::doRead(const byte* pData, size_t size, uint32_t start, ByteO
     size_ = 8;
     offset_ = start + 2;
   }
-  pData_ = pData + offset_;
+  pData_ = data.cbegin() + offset_;
 #ifdef EXIV2_DEBUG_MESSAGES
   std::cout << "  Entry for tag 0x" << std::hex << tagId() << " (0x" << tag() << "), " << std::dec << size_
             << " Bytes, Offset is " << offset_ << "\n";
@@ -209,27 +212,26 @@ void CiffComponent::doRead(const byte* pData, size_t size, uint32_t start, ByteO
 
 }  // CiffComponent::doRead
 
-void CiffDirectory::doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) {
-  CiffComponent::doRead(pData, size, start, byteOrder);
+void CiffDirectory::doRead(const Slice<const byte*>& data, uint32_t start, ByteOrder byteOrder) {
+  CiffComponent::doRead(data, start, byteOrder);
 #ifdef EXIV2_DEBUG_MESSAGES
   std::cout << "Reading directory 0x" << std::hex << tag() << "\n";
 #endif
-  if (this->offset() + this->size() > size)
-    throw Error(ErrorCode::kerOffsetOutOfRange);
-
-  readDirectory(pData + offset(), this->size(), byteOrder);
+  enforce(size() != 0, ErrorCode::kerCorruptedMetadata);
+  readDirectory(data.subSlice(offset(), offset() + size()), byteOrder);
 #ifdef EXIV2_DEBUG_MESSAGES
   std::cout << "<---- 0x" << std::hex << tag() << "\n";
 #endif
 }  // CiffDirectory::doRead
 
-void CiffDirectory::readDirectory(const byte* pData, size_t size, ByteOrder byteOrder) {
+void CiffDirectory::readDirectory(const Slice<const byte*>& data, ByteOrder byteOrder) {
+  const auto size = data.size();
   if (size < 4)
     throw Error(ErrorCode::kerCorruptedMetadata);
-  uint32_t o = getULong(pData + size - 4, byteOrder);
+  uint32_t o = getULong(data.cend() - 4, byteOrder);
   if (o > size - 2)
     throw Error(ErrorCode::kerCorruptedMetadata);
-  uint16_t count = getUShort(pData + o, byteOrder);
+  uint16_t count = getUShort(data.cbegin() + o, byteOrder);
 #ifdef EXIV2_DEBUG_MESSAGES
   std::cout << "Directory at offset " << std::dec << o << ", " << count << " entries \n";
 #endif
@@ -238,14 +240,14 @@ void CiffDirectory::readDirectory(const byte* pData, size_t size, ByteOrder byte
     throw Error(ErrorCode::kerCorruptedMetadata);
 
   for (uint16_t i = 0; i < count; ++i) {
-    uint16_t tag = getUShort(pData + o, byteOrder);
+    uint16_t tag = getUShort(data.cbegin() + o, byteOrder);
     auto m = [this, tag]() -> UniquePtr {
       if (this->typeId(tag) == TypeId::directory)
         return std::make_unique<CiffDirectory>();
       return std::make_unique<CiffEntry>();
     }();
     m->setDir(this->tag());
-    m->read(pData, size, o, byteOrder);
+    m->read(data, o, byteOrder);
     add(std::move(m));
     o += 10;
   }
