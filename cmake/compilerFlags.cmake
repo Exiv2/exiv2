@@ -56,6 +56,34 @@ if ( MINGW OR UNIX OR MSYS ) # MINGW, Linux, APPLE, CYGWIN
 
         add_compile_options(-D_GLIBCXX_ASSERTIONS)
 
+        # Enable fast checks only for libc++ installations that default to none.
+        # Leave explicit choices alone, including per-configuration flags.
+        include(CheckCXXSourceCompiles)
+        unset(EXIV2_LIBCPP_DEFAULTS_TO_NONE CACHE)
+        check_cxx_source_compiles([=[
+            #ifdef _LIBCPP_HARDENING_MODE
+            #error Explicit libc++ mode
+            #endif
+            #include <version>
+            #if !defined(_LIBCPP_HARDENING_MODE_FAST) || !defined(_LIBCPP_HARDENING_MODE_NONE)
+            #error No libc++ hardening support
+            #endif
+            static_assert(_LIBCPP_HARDENING_MODE == _LIBCPP_HARDENING_MODE_NONE);
+            int main() { return 0; }
+        ]=] EXIV2_LIBCPP_DEFAULTS_TO_NONE)
+        if (EXIV2_LIBCPP_DEFAULTS_TO_NONE)
+            get_directory_property(exiv2_defs COMPILE_DEFINITIONS)
+            get_directory_property(exiv2_opts COMPILE_OPTIONS)
+            set(exiv2_flags "${exiv2_defs};${exiv2_opts};${EXTRA_COMPILE_FLAGS}")
+            foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
+                string(TOUPPER "${config}" config_upper)
+                list(APPEND exiv2_flags "${CMAKE_CXX_FLAGS_${config_upper}}")
+            endforeach()
+            if (NOT exiv2_flags MATCHES "_LIBCPP_HARDENING_MODE")
+                add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST>)
+            endif()
+        endif()
+
         if (CMAKE_BUILD_TYPE STREQUAL Release AND NOT (APPLE OR MINGW OR MSYS))
             add_compile_options(-D_FORTIFY_SOURCE=2) # Requires to compile with -O2
         endif()
