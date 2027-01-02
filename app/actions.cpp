@@ -438,6 +438,34 @@ static void binaryOutput(const std::ostringstream& os) {
   std::cout << os.str();
 }
 
+// Escape a value for the command-file form (-PV, prSet): the command-file
+// reader (parseEscapes in exiv2.cpp) already understands \n, \r, \t and
+// \\, so the writer must emit those escapes instead of the raw bytes,
+// otherwise a newline in a value begins a new command line of its own.
+static std::string escapeCmdFileValue(const std::string& input) {
+  std::string result;
+  for (char ch : input) {
+    switch (ch) {
+      case 92:
+        result += "\\\\";
+        break;
+      case 10:
+        result += "\\n";
+        break;
+      case 13:
+        result += "\\r";
+        break;
+      case 9:
+        result += "\\t";
+        break;
+      default:
+        result.push_back(ch);
+        break;
+    }
+  }
+  return result;
+}
+
 bool Print::printMetadatum(const Exiv2::Metadatum& md, const Exiv2::Image* pImage) {
   if (!grepTag(md.key()))
     return false;
@@ -543,7 +571,13 @@ bool Print::printMetadatum(const Exiv2::Metadatum& md, const Exiv2::Image* pImag
     } else {
       os << std::dec << md.value();
     }
-    binaryOutput(os);
+    if (Params::instance().printItems_ & Params::prSet) {
+      std::ostringstream escaped;
+      escaped << escapeCmdFileValue(os.str());
+      binaryOutput(escaped);
+    } else {
+      binaryOutput(os);
+    }
     os.flags(f);
   }
   if (Params::instance().printItems_ & Params::prTrans) {
