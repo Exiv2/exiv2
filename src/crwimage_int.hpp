@@ -5,6 +5,7 @@
 
 // *****************************************************************************
 // included header files
+#include "recursion_guard.hpp"
 #include "types.hpp"
 
 // + standard includes
@@ -117,7 +118,7 @@ class CiffComponent {
 
     @throw Error If the component cannot be parsed.
    */
-  void read(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder);
+  void read(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder, RecursionLimit& recursionLimit);
   /*!
     @brief Write the metadata from the raw metadata component to the
            binary image \em blob. This method may append to the blob.
@@ -246,7 +247,8 @@ class CiffComponent {
   //! Implements remove(). The default implementation does nothing.
   virtual void doRemove(CrwDirs& crwDirs, uint16_t crwTagId);
   //! Implements read(). The default implementation reads a directory entry.
-  virtual void doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder);
+  virtual void doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder,
+                      RecursionLimit& recursionLimit);
   //! Implements write()
   virtual size_t doWrite(Blob& blob, ByteOrder byteOrder, size_t offset) = 0;
   //! Set the size of the data area.
@@ -332,7 +334,7 @@ class CiffDirectory : public CiffComponent {
     @param size      Size of the memory buffer
     @param byteOrder Applicable byte order (little or big endian)
    */
-  void readDirectory(const byte* pData, size_t size, ByteOrder byteOrder);
+  void readDirectory(const byte* pData, size_t size, ByteOrder byteOrder, RecursionLimit& recursionLimit);
   //@}
 
  private:
@@ -350,7 +352,8 @@ class CiffDirectory : public CiffComponent {
    */
   size_t doWrite(Blob& blob, ByteOrder byteOrder, size_t offset) override;
   // See base class comment
-  void doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder) override;
+  void doRead(const byte* pData, size_t size, uint32_t start, ByteOrder byteOrder,
+              RecursionLimit& recursionLimit) override;
   //@}
 
   //! @name Accessors
@@ -392,7 +395,7 @@ class CiffHeader {
 
     @throw Error If the image cannot be parsed.
    */
-  void read(const byte* pData, size_t size);
+  void read(const byte* pData, size_t size, RecursionLimit recursionLimit);
   /*!
     @brief Set the value of entry \em crwTagId in directory \em crwDir to
            \em buf. If this tag doesn't exist, it is added along with all
