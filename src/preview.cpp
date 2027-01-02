@@ -1011,6 +1011,16 @@ size_t PreviewImage::writeFile(const std::string& path) const {
   DataBuf buf(pData(), size());
   return Exiv2::writeFile(buf, name);
 }
+
+#ifdef _WIN32
+size_t PreviewImage::writeFile(const std::wstring& path) const {
+  const std::string ext = extension();
+  const std::wstring name = path + std::wstring(ext.begin(), ext.end());
+  // Todo: Creating a DataBuf here unnecessarily copies the memory
+  DataBuf buf(pData(), size());
+  return Exiv2::writeFile(buf, name);
+}
+#endif
 #endif
 
 DataBuf PreviewImage::copy() const {

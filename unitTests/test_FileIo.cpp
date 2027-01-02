@@ -2,10 +2,17 @@
 
 #include <gtest/gtest.h>
 #include "basicio.hpp"
+#include "error.hpp"
+#include "exif.hpp"
+#include "futils.hpp"
+#include "image.hpp"
+#include "preview.hpp"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <string>
 
 namespace fs = std::filesystem;
 using namespace Exiv2;
@@ -129,4 +136,103 @@ TEST(AFileIO, transferReplacesAnExistingFile) {
     fs::remove(target);
     fs::remove(source);
   }
+}
+
+TEST(AnXPathIO, transferKeepsTheGeneratedFile) {
+  const auto readAll = [](const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(file), {});
+  };
+
+  fs::path tempPath;
+  fs::path genPath;
+  {
+    XPathIo io("data://image/jpeg;base64,b2xkIGRhdGE=");
+    tempPath = io.path();
+    EXPECT_EQ(XPathIo::TEMP_FILE_EXT, tempPath.extension());
+    EXPECT_EQ("old data", readAll(tempPath));
+
+    genPath = fs::path(tempPath).replace_extension(XPathIo::GEN_FILE_EXT);
+    for (const std::string contents : {"first", "second"}) {
+      MemIo src(reinterpret_cast<const byte*>(contents.data()), contents.size());
+      ASSERT_NO_THROW(io.transfer(src));
+      EXPECT_EQ(genPath, io.path());
+      EXPECT_EQ(contents, readAll(genPath));
+    }
+  }
+  EXPECT_FALSE(fs::exists(tempPath));
+  EXPECT_TRUE(fs::remove(genPath));
+}
+
+TEST(AnXPathIO, removesTheTemporaryFile) {
+  fs::path tempPath;
+  {
+    XPathIo io("data://image/jpeg;base64,b2xkIGRhdGE=");
+    tempPath = io.path();
+    EXPECT_EQ(0, io.open());
+    EXPECT_TRUE(fs::exists(tempPath));
+  }
+  EXPECT_FALSE(fs::exists(tempPath));
+}
+
+TEST(AFileIO, freeFunctionsAcceptUtf8Paths) {
+  // Narrow paths are UTF-8 on every platform
+  const fs::path path = fs::temp_directory_path() / u8"exiv2_free_functions_Реган.dat";
+  const auto u8Path = path.u8string();
+  const std::string narrowPath(u8Path.begin(), u8Path.end());
+  fs::remove(path);
+  EXPECT_FALSE(fileExists(narrowPath));
+
+  const std::string contents = "contents";
+  const DataBuf buf(reinterpret_cast<const byte*>(contents.data()), contents.size());
+  EXPECT_EQ(contents.size(), writeFile(buf, narrowPath));
+  EXPECT_TRUE(fs::exists(path));
+  EXPECT_TRUE(fileExists(narrowPath));
+
+  const DataBuf read = readFile(narrowPath);
+  EXPECT_EQ(contents, std::string(read.c_str(), read.size()));
+  EXPECT_TRUE(fs::remove(path));
+  EXPECT_THROW(readFile(narrowPath), Error);
+}
+
+// fs::path converts to std::string or, on Windows, std::wstring
+TEST(AFileIO, freeFunctionsAcceptFsPath) {
+  const fs::path path = fs::temp_directory_path() / u8"exiv2_fs_path_Реган.dat";
+  fs::remove(path);
+  EXPECT_FALSE(fileExists(path));
+
+  const std::string contents = "contents";
+  const DataBuf buf(reinterpret_cast<const byte*>(contents.data()), contents.size());
+  EXPECT_EQ(contents.size(), writeFile(buf, path));
+  EXPECT_TRUE(fileExists(path));
+  EXPECT_EQ(contents.size(), readFile(path).size());
+  EXPECT_TRUE(fs::remove(path));
+}
+
+TEST(AFileIO, thumbnailsAndPreviewsAcceptFsPath) {
+  const fs::path base = fs::temp_directory_path() / u8"exiv2_thumbnail_Реган";
+  const fs::path file = fs::path(base).concat(".jpg");
+  fs::remove(file);
+
+  auto image = ImageFactory::open(TESTDATA_PATH "/exiv2-gc.jpg");
+  image->readMetadata();
+  const auto size = ExifThumbC(image->exifData()).writeFile(base);
+  EXPECT_GT(size, 0U);
+  ASSERT_TRUE(fs::exists(file));
+  EXPECT_EQ(size, fs::file_size(file));
+
+  ExifData exifData;
+  ExifThumb thumb(exifData);
+  thumb.setJpegThumbnail(file);
+  EXPECT_EQ(size, thumb.copy().size());
+  EXPECT_TRUE(fs::remove(file));
+
+  PreviewManager manager(*image);
+  const auto previews = manager.getPreviewProperties();
+  ASSERT_FALSE(previews.empty());
+  const auto preview = manager.getPreviewImage(previews.front());
+  const fs::path previewFile = fs::path(base).concat(preview.extension());
+  EXPECT_EQ(preview.size(), preview.writeFile(base));
+  EXPECT_EQ(preview.size(), fs::file_size(previewFile));
+  EXPECT_TRUE(fs::remove(previewFile));
 }

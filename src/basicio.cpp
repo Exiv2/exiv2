@@ -6,6 +6,7 @@
 #include "datasets.hpp"
 #include "enforce.hpp"
 #include "error.hpp"
+#include "fspath_int.hpp"
 #include "futils.hpp"
 #include "http.hpp"
 #include "image_int.hpp"
@@ -71,34 +72,8 @@ void BasicIo::seekOrThrow(int64_t offset, Position pos, ErrorCode err) {
 }
 
 #ifdef EXV_ENABLE_FILESYSTEM
-namespace {
-//! Convert a path from the API to fs::path. Narrow paths are UTF-8 on Windows, not in the ANSI code page.
-fs::path toFsPath(const std::string& path) {
-#ifdef _WIN32
-  try {
-    return std::u8string(path.begin(), path.end());
-  } catch (const std::exception&) {
-    throw Error(ErrorCode::kerCallFailed, path, "path is not valid UTF-8", "fs::path");
-  }
-#else
-  return path;
-#endif
-}
-
-//! Inverse of toFsPath()
-std::string fromFsPath(const fs::path& path) {
-#ifdef _WIN32
-  try {
-    const auto s = path.u8string();
-    return {s.begin(), s.end()};
-  } catch (const std::exception&) {
-    throw Error(ErrorCode::kerCallFailed, "path", "path is not valid UTF-16", "fs::path::u8string");
-  }
-#else
-  return path.string();
-#endif
-}
-}  // namespace
+using Internal::fromFsPath;
+using Internal::toFsPath;
 
 //! Internal Pimpl structure of class FileIo.
 class FileIo::Impl {
@@ -874,35 +849,29 @@ XPathIo::XPathIo(const std::string& orgPath) : FileIo(XPathIo::writeDataToFile(o
 }
 
 XPathIo::~XPathIo() {
-  if (isTemp_ && !fs::remove(tempFilePath_)) {
-    // error when removing file
-    // printf ("Warning: Unable to remove the temp file %s.\n", tempFilePath_.c_str());
+  if (isTemp_) {
+    // the file must be closed before it can be removed on Windows
+    close();
+    std::error_code ec;
+    fs::remove(toFsPath(tempFilePath_), ec);
   }
 }
 
 void XPathIo::transfer(BasicIo& src) {
   if (isTemp_) {
-    // replace temp path to gent path.
-    auto currentPath = path();
+    // turn the temporary file into a generated one, which is kept
+    const auto tempPath = toFsPath(tempFilePath_);
+    auto genPath = tempPath;
+    genPath.replace_extension(XPathIo::GEN_FILE_EXT);
 
-    // replace each substring of the subject that matches the given search string with the given replacement.
-    auto ReplaceStringInPlace = [](std::string& subject, std::string_view search, std::string_view replace) {
-      auto pos = subject.find(search);
-      while (pos != std::string::npos) {
-        subject.replace(pos, search.length(), replace);
-        pos += subject.find(search, pos + replace.length());
-      }
-    };
-
-    ReplaceStringInPlace(currentPath, XPathIo::TEMP_FILE_EXT, XPathIo::GEN_FILE_EXT);
-    setPath(currentPath);
-
+    close();
+    fs::rename(tempPath, genPath);
+    setPath(fromFsPath(genPath));
     tempFilePath_ = path();
-    fs::rename(currentPath, tempFilePath_);
     isTemp_ = false;
-    // call super class method
-    FileIo::transfer(src);
   }
+  // call super class method
+  FileIo::transfer(src);
 }
 
 std::string XPathIo::writeDataToFile(const std::string& orgPath) {
@@ -1668,16 +1637,26 @@ CurlIo::CurlIo(const std::string& url, size_t blockSize) {
 // *************************************************************************
 // free functions
 #ifdef EXV_ENABLE_FILESYSTEM
-DataBuf readFile(const std::string& path) {
-  FileIo file(path);
+namespace {
+DataBuf readFile(FileIo& file) {
   if (file.open("rb") != 0) {
-    throw Error(ErrorCode::kerFileOpenFailed, path, "rb", strError());
+    throw Error(ErrorCode::kerFileOpenFailed, file.path(), "rb", strError());
   }
-  DataBuf buf(static_cast<size_t>(fs::file_size(path)));
+  const size_t size = file.size();
+  if (size == std::numeric_limits<size_t>::max()) {
+    throw Error(ErrorCode::kerCallFailed, file.path(), strError(), "FileIo::size");
+  }
+  DataBuf buf(size);
   if (file.read(buf.data(), buf.size()) != buf.size()) {
-    throw Error(ErrorCode::kerCallFailed, path, strError(), "FileIo::read");
+    throw Error(ErrorCode::kerCallFailed, file.path(), strError(), "FileIo::read");
   }
   return buf;
+}
+}  // namespace
+
+DataBuf readFile(const std::string& path) {
+  FileIo file(path);
+  return readFile(file);
 }
 
 size_t writeFile(const DataBuf& buf, const std::string& path) {
@@ -1691,14 +1670,7 @@ size_t writeFile(const DataBuf& buf, const std::string& path) {
 #ifdef _WIN32
 DataBuf readFile(const std::wstring& path) {
   FileIo file(path);
-  if (file.open("rb") != 0) {
-    throw Error(ErrorCode::kerFileOpenFailed, file.path(), "rb", strError());
-  }
-  DataBuf buf(static_cast<size_t>(fs::file_size(path)));
-  if (file.read(buf.data(), buf.size()) != buf.size()) {
-    throw Error(ErrorCode::kerCallFailed, strError(), "FileIo::read");
-  }
-  return buf;
+  return readFile(file);
 }
 
 size_t writeFile(const DataBuf& buf, const std::wstring& path) {

@@ -81,6 +81,9 @@ EXIV2API Protocol fileProtocol(const std::string& path);
   in case of an error.
  */
 EXIV2API bool fileExists(const std::string& path);
+#ifdef _WIN32
+EXIV2API bool fileExists(const std::wstring& path);
+#endif
 
 /*!
   @brief Return a system error message and the error code (errno).

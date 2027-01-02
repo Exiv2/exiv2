@@ -12,6 +12,7 @@ add_library(
   cr2header_int.hpp
   crwimage_int.cpp
   crwimage_int.hpp
+  fspath_int.hpp
   fujimn_int.cpp
   fujimn_int.hpp
   helper_functions.cpp

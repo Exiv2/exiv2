@@ -86,6 +86,9 @@ class EXIV2API PreviewImage {
     @return The number of bytes written.
   */
   [[nodiscard]] size_t writeFile(const std::string& path) const;
+#ifdef _WIN32
+  [[nodiscard]] size_t writeFile(const std::wstring& path) const;
+#endif
 #endif
   /*!
     @brief Return the MIME type of the preview image, usually either

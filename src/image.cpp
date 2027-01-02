@@ -52,10 +52,6 @@
 #include <cstring>
 #include <set>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
-
 // *****************************************************************************
 namespace {
 using namespace Exiv2;
@@ -899,12 +895,11 @@ Image::UniquePtr ImageFactory::open(const std::string& path, const ImageCtorPara
 
 #ifdef _WIN32
 Image::UniquePtr ImageFactory::open(const std::wstring& path, const ImageCtorParams& params) {
-  auto image = open(ImageFactory::createIo(path, params.useCurl()), params);  // may throw
-  if (!image) {
-    char t[1024];
-    WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, t, 1024, nullptr, nullptr);
-    throw Error(ErrorCode::kerFileContainsUnknownImageType, t);
-  }
+  auto io = ImageFactory::createIo(path, params.useCurl());
+  const std::string ioPath = io->path();
+  auto image = open(std::move(io), params);  // may throw
+  if (!image)
+    throw Error(ErrorCode::kerFileContainsUnknownImageType, ioPath);
   return image;
 }
 #endif

@@ -75,7 +75,7 @@ class EXIV2API XmpProperties {
 
     XmpLock() : lock_(getMutex()) {
     }
-    std::scoped_lock<std::mutex> lock_;
+    std::lock_guard<std::mutex> lock_;
   };
 
  private:
