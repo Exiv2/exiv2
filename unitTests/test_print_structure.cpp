@@ -1193,3 +1193,32 @@ TEST_P(PrintStructure, matchesWhatExiv2Printed) {
 
 INSTANTIATE_TEST_SUITE_P(Dump, PrintStructure, ::testing::ValuesIn(dumps),
                          [](const auto& info) { return std::string(info.param.name); });
+
+//! A TIFF with SubIFDs nested far deeper than the recursion limit must be
+//! rejected instead of exhausting the stack (issue #9584).
+TEST(PrintStructure, deeplyNestedSubIfdsThrow) {
+  constexpr size_t depth = 2000;
+  constexpr size_t ifdSize = 2 + 12 + 4;  //!< entry count, one entry, next IFD offset
+  std::string data = "II*\0\x08\0\0\0";
+  auto append32 = [&data](uint32_t v) {
+    for (int i = 0; i < 4; i++)
+      data += static_cast<char>((v >> (8 * i)) & 0xff);
+  };
+  for (size_t i = 0; i < depth; i++) {
+    const uint32_t next = i + 1 < depth ? static_cast<uint32_t>(8 + (i + 1) * ifdSize) : 0;
+    data += "\x01\0";   //!< one entry
+    data += "J\x01";    //!< tag 330 (SubIFDs)
+    data += "\x04\0";   //!< type LONG
+    append32(1);        //!< count
+    append32(next);     //!< offset of the nested IFD
+    append32(0);        //!< no next IFD
+  }
+  auto image = ImageFactory::open(reinterpret_cast<const byte*>(data.data()), data.size());
+  std::ostringstream os;
+  try {
+    image->printStructure(os, kpsRecursive);
+    FAIL() << "no exception thrown";
+  } catch (const Error& e) {
+    EXPECT_EQ(e.code(), ErrorCode::kerMaxRecursionDepth);
+  }
+}
