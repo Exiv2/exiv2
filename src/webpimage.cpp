@@ -423,8 +423,9 @@ void WebPImage::printStructure(std::ostream& out, PrintStructureOption option, s
 
   bool bPrint = option == kpsBasic || option == kpsRecursive;
   if (bPrint || option == kpsXMP || option == kpsIccProfile || option == kpsIptcErase) {
-    byte data[WEBP_TAG_SIZE * 2];
-    io_->read(data, WEBP_TAG_SIZE * 2);
+    byte data[WEBP_TAG_SIZE * 2] = {};
+    if (io_->read(data, WEBP_TAG_SIZE * 2) != WEBP_TAG_SIZE * 2)
+      throw Error(ErrorCode::kerFailedToReadImageData);
     uint64_t filesize = Exiv2::getULong(data + WEBP_TAG_SIZE, littleEndian);
     DataBuf chunkId(5);
     chunkId.write_uint8(4, '\0');
@@ -437,9 +438,10 @@ void WebPImage::printStructure(std::ostream& out, PrintStructureOption option, s
     io_->seek(0, BasicIo::beg);  // rewind
     while (!io_->eof() && io_->tell() < filesize) {
       auto offset = io_->tell();
-      byte size_buff[WEBP_TAG_SIZE];
-      io_->read(chunkId.data(), WEBP_TAG_SIZE);
-      io_->read(size_buff, WEBP_TAG_SIZE);
+      byte size_buff[WEBP_TAG_SIZE] = {};
+      if (io_->read(chunkId.data(), WEBP_TAG_SIZE) != WEBP_TAG_SIZE ||
+          io_->read(size_buff, WEBP_TAG_SIZE) != WEBP_TAG_SIZE)
+        break;
       const uint32_t size = Exiv2::getULong(size_buff, littleEndian);
 
       // Check that `size` is within bounds.

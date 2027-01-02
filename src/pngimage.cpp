@@ -524,6 +524,8 @@ void PngImage::doWriteMetadata(BasicIo& outIo) {
     uint32_t dataOffset = cheaderBuf.read_uint32(0, Exiv2::bigEndian);
     if (dataOffset > 0x7FFFFFFF)
       throw Exiv2::Error(ErrorCode::kerFailedToReadImageData);
+    if (io_->tell() > io_->size() || static_cast<uint64_t>(dataOffset) + 4 > io_->size() - io_->tell())
+      throw Exiv2::Error(ErrorCode::kerInputDataReadFailed);
 
     // Read whole chunk : Chunk header + Chunk data (not fixed size - can be null) + CRC (4 bytes).
 
