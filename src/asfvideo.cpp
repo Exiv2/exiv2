@@ -188,6 +188,7 @@ std::string AsfVideo::mimeType() const {
 }
 
 void AsfVideo::writeMetadata() {
+  throw(Error(ErrorCode::kerWritingImageFormatUnsupported, "ASF"));
 }
 
 void AsfVideo::readMetadata() {

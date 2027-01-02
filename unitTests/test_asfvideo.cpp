@@ -31,6 +31,19 @@ TEST(AsfVideo, emptyThrowError) {
   ASSERT_THROW(asf.readMetadata(), Exiv2::Error);
 }
 
+TEST(AsfVideo, writeMetadataIsNotImplemented) {
+  auto memIo = std::make_unique<MemIo>();
+  AsfVideo asf(std::move(memIo), defaultImageCtorParams(false));
+
+  try {
+    asf.writeMetadata();
+    FAIL();
+  } catch (const Exiv2::Error& e) {
+    ASSERT_EQ(ErrorCode::kerWritingImageFormatUnsupported, e.code());
+    ASSERT_STREQ("Writing to ASF images is not supported", e.what());
+  }
+}
+
 TEST(AsfVideo, printStructurePrintsNothingAndthrowError) {
   auto memIo = std::make_unique<MemIo>();
   AsfVideo asf(std::move(memIo), defaultImageCtorParams(false));

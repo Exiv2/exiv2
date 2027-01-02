@@ -370,6 +370,7 @@ std::string RiffVideo::mimeType() const {
 }
 
 void RiffVideo::writeMetadata() {
+  throw(Error(ErrorCode::kerWritingImageFormatUnsupported, "RIFF"));
 }  // RiffVideo::writeMetadata
 
 void RiffVideo::readMetadata() {

@@ -545,6 +545,7 @@ std::string QuickTimeVideo::mimeType() const {
 }
 
 void QuickTimeVideo::writeMetadata() {
+  throw(Error(ErrorCode::kerWritingImageFormatUnsupported, "QuickTime"));
 }
 
 void QuickTimeVideo::readMetadata() {
